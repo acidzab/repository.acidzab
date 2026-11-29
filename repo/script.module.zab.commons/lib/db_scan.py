@@ -141,6 +141,110 @@ def execute_from_db_gateway(db_params, api_path, http_verb, payload=None, query_
     return None
 
 
+# --- Gateway OpenSubsonic (playlist centrali) ---
+# centralplaylist: abilita le playlist centrali,
+# centralplaylisthost: indirizzo del gateway (es. http://host:4040),
+# centralplaylistapikey: API key dell'utente,
+# centralplaylistuser: utente proprietario delle playlist (serve a riconoscere le proprie tra quelle pubbliche)
+subsonic_client_name = 'kodi-client'
+subsonic_api_version = '1.16.1'
+playlist_invalid_chars = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+
+class SubsonicError(Exception):
+    def __init__(self, code, message):
+        super().__init__(f'Errore OpenSubsonic {code}: {message}')
+        self.code = code
+
+
+def is_central_playlist_enabled(db_params):
+    return bool(db_params.get('centralplaylist') and db_params.get('centralplaylisthost')
+                and db_params.get('centralplaylistapikey') and db_params.get('centralplaylistuser'))
+
+
+def _subsonic_url(db_params, endpoint):
+    base_url = db_params.get('centralplaylisthost').rstrip('/').removesuffix('/rest')
+    return f'{base_url}/rest/{endpoint}'
+
+
+def _check_subsonic_response(response):
+    response.raise_for_status()
+    if 'json' not in response.headers.get('content-type', ''):
+        return None
+    body = response.json().get('subsonic-response', {})
+    if body.get('status') != 'ok':
+        error = body.get('error') or {}
+        raise SubsonicError(error.get('code'), error.get('message'))
+    return body
+
+
+def execute_from_subsonic_gateway(db_params, endpoint, params=None, raw=False):
+    """
+    Chiama un endpoint OpenSubsonic del gateway delle playlist, autenticandosi con l'API key.
+    I parametri viaggiano come form (estensione formPost), così le liste di brani non hanno limiti di lunghezza.
+    Con raw=True restituisce il testo della risposta (es. exportPlaylist), altrimenti il subsonic-response.
+    """
+    form = {'apiKey': db_params.get('centralplaylistapikey'), 'c': subsonic_client_name,
+            'v': subsonic_api_version, 'f': 'json'}
+    form.update({key: value for key, value in (params or {}).items() if value is not None})
+    response = requests.post(_subsonic_url(db_params, endpoint), data=form, timeout=60)
+    body = _check_subsonic_response(response)
+    if raw:
+        if body is not None:
+            raise SubsonicError(None, f'Risposta inattesa da {endpoint}')
+        response.encoding = 'utf-8'
+        return response.text
+    return body
+
+
+def playlist_file_name(playlist_name):
+    """Nome del file della playlist (senza estensione) come lo scrive l'export del gateway."""
+    return playlist_invalid_chars.sub('_', playlist_name).strip(' .') or 'playlist'
+
+
+def get_central_playlists(db_params):
+    """
+    Playlist del gateway visibili all'utente, una per nome di file: a parità di nome vince quella dell'utente
+    configurato (o comunque una modificabile) su quelle pubbliche degli altri.
+    """
+    user = (db_params.get('centralplaylistuser') or '').lower()
+    body = execute_from_subsonic_gateway(db_params, 'getPlaylists')
+    playlists = (body.get('playlists') or {}).get('playlist') or []
+
+    def is_own(playlist):
+        return playlist.get('owner', '').lower() == user if user else not playlist.get('readonly')
+
+    by_name = {}
+    for playlist in sorted(playlists, key=is_own):
+        by_name[playlist_file_name(playlist.get('name'))] = playlist
+    for playlist in by_name.values():
+        playlist['own'] = is_own(playlist)
+    return by_name
+
+
+def get_central_song_ids(db_params, paths):
+    """ID OpenSubsonic (mf-<songid del Kodi centrale>) dei brani per percorso smb, con una chiamata JSON-RPC in batch."""
+    if not paths:
+        return {}
+    calls = []
+    for index, path in enumerate(paths):
+        cut = path.rfind('/') + 1
+        calls.append({'jsonrpc': '2.0', 'id': index, 'method': 'AudioLibrary.GetSongs',
+                      'params': {'filter': {'and': [{'field': 'path', 'operator': 'is', 'value': path[:cut]},
+                                                    {'field': 'filename', 'operator': 'is', 'value': path[cut:]}]},
+                                 'limits': {'start': 0, 'end': 1}}})
+    responses = execute_from_central_kodi_webserver(db_params, calls)
+    by_index = {response.get('id'): response for response in responses} if isinstance(responses, list) else {}
+    song_ids = {}
+    for index, path in enumerate(paths):
+        songs = (by_index.get(index, {}).get('result') or {}).get('songs')
+        if songs:
+            song_ids[path] = f"mf-{songs[0]['songid']}"
+        else:
+            log(f'Brano non trovato nella libreria: {path}')
+    return song_ids
+
+
 def get_db_params():
     central_settings_path = xbmcvfs.translatePath('special://userdata/centralsettings.json')
     with xbmcvfs.File(central_settings_path) as f:

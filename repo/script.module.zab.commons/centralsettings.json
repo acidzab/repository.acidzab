@@ -12,5 +12,8 @@
   "scanpass": "",
   "sambasource": "",
   "webdavsource": "",
-  "centralplaylist": ""
+  "centralplaylist": "",
+  "centralplaylisthost": "",
+  "centralplaylistuser": "",
+  "centralplaylistapikey": ""
 }

@@ -38,18 +38,6 @@ def log(msg):
     xbmc.log(str(msg), xbmc.LOGDEBUG)
 
 
-def get_central_playlists(smb_path, db_params):
-    json_get_directory_payload = {
-        "jsonrpc": "2.0",
-        "method": "Files.GetDirectory",
-        "id": "1",
-        "params": {
-            "directory": smb_path
-        }
-    }
-    return db_scan.execute_from_central_kodi_webserver(db_params, json_get_directory_payload).get('result')
-
-
 def execute_addon_with_builtin(addon_id, params=None):
     builtin_cmd = f'RunAddon({addon_id},{params})' if params else f'RunAddon({addon_id})'
     xbmc.executebuiltin(builtin_cmd, True)
@@ -95,21 +83,38 @@ def get_album_infos(use_central, db_params, sources, central_paths):
     return album_infos
 
 
-def sync_playlists_to_central_path(playlist_source, db_params):
-    playlists_response = get_central_playlists(playlist_source, db_params)
-    if playlists_response and playlists_response.get('files'):
-        central_playlists = [playlist.get('label') for playlist in playlists_response.get('files')]
-        playlist_path = xbmcvfs.translatePath('special://profile/playlists/music/')
-        use_webdav = db_params.get('sourcetype') == 'webdav'
-        local_playlists = xbmcvfs.listdir('special://profile/playlists/music/')[1]
-        for playlist in playlists_response.get('files'):
-            central_playlist_path = db_scan.convert_from_smb_to_davs(
-                playlist.get('file')) if use_webdav else playlist.get('file')
-            local_path = os.path.join(playlist_path, playlist.get('label'))
-            xbmcvfs.copy(central_playlist_path, local_path)
-        for local_playlist in local_playlists:
-            if local_playlist not in central_playlists:
-                xbmcvfs.delete(f'special://profile/playlists/music/{local_playlist}')
+def read_local_playlist(playlist_path):
+    if not xbmcvfs.exists(playlist_path):
+        return None
+    with xbmcvfs.File(playlist_path) as f:
+        return f.read()
+
+
+def sync_playlists_from_central(db_params):
+    """Allinea le playlist musicali locali a quelle del gateway OpenSubsonic (export M3U8 con i percorsi di Kodi)."""
+    # si lavora sul percorso tradotto: su Kodi 22 la lettura di xbmcvfs.File su special:// può restituire 0 byte
+    playlist_folder = xbmcvfs.translatePath('special://profile/playlists/music/')
+    if not xbmcvfs.exists(playlist_folder):
+        xbmcvfs.mkdirs(playlist_folder)
+    central_playlists = db_scan.get_central_playlists(db_params)
+    central_files = set()
+    for file_name, playlist in central_playlists.items():
+        local_file = f'{file_name}.m3u8'
+        central_files.add(local_file)
+        content = db_scan.execute_from_subsonic_gateway(db_params, 'exportPlaylist', {'id': playlist.get('id')},
+                                                        raw=True)
+        local_path = f'{playlist_folder}{local_file}'
+        # si riscrive solo ciò che è cambiato
+        if read_local_playlist(local_path) != content:
+            with xbmcvfs.File(local_path, 'w') as f:
+                f.write(content)
+            log(f'Playlist aggiornata dal gateway: {local_file}')
+    dirs, files = xbmcvfs.listdir(playlist_folder)
+    for local_playlist in [*dirs, *files]:
+        is_m3u = os.path.splitext(local_playlist)[1].lower() in ('.m3u', '.m3u8')
+        if is_m3u and local_playlist not in central_files:
+            xbmcvfs.delete(f'{playlist_folder}{local_playlist}')
+            log(f'Playlist rimossa perché non più presente sul gateway: {local_playlist}')
 
 
 def get_releases_to_align(db_params, sources, central_paths):
@@ -331,10 +336,12 @@ def get_albums_to_sync(dt_last_scanned_local, db_params, sources, central_paths)
 def sync_paths_to_scan(db_params):
     local_props = get_properties(False, db_params)
     local_last_scanned = local_props.get('librarylastupdated')
-    central_playlists_enabled = db_params.get('centralplaylist')
-    if central_playlists_enabled:
-        playlist_source = f'{db_params.get("sambasource")}/playlists/music/'
-        sync_playlists_to_central_path(playlist_source, db_params)
+    if db_scan.is_central_playlist_enabled(db_params):
+        try:
+            sync_playlists_from_central(db_params)
+        except Exception as e:
+            # le playlist non devono bloccare l'allineamento della libreria
+            xbmc.log(f'Sincronizzazione delle playlist non riuscita: {e}', xbmc.LOGERROR)
     sources = get_sources(db_params)
     central_paths = get_central_paths(db_params)
     albums_to_sync = get_albums_to_sync(local_last_scanned, db_params, sources, central_paths)
