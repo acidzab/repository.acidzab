@@ -1,6 +1,7 @@
 import db_scan
 import xbmc
 import xbmcaddon
+import xbmcgui
 
 
 class ScanMonitor(xbmc.Monitor):
@@ -88,7 +89,7 @@ def init_library():
             execute_addon_with_builtin('script.scanner.trigger', params)
             if monitor.wait_for_scan():
                 xbmc.log(f"Inizializzazione completata per: {path_to_scan}", xbmc.LOGINFO)
-
+    xbmcgui.Dialog().ok(addon_name, f'Inizializzazione libreria completata con successo. Installare Library Sync dal AcidZab Repository per completare l\'installazione')
 
 if __name__ == "__main__":
     init_library()
