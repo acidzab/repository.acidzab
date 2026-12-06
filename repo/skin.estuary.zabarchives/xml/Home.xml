@@ -33,7 +33,7 @@
 		<control type="group">
 			<animation effect="fade" start="100" end="0" time="200" tween="sine" condition="$EXP[infodialog_active]">Conditional</animation>
 			<control type="group" id="2000">
-				<left>462</left>
+				<left>110</left>
 				<animation type="Conditional" condition="Control.IsVisible(20000)" reversible="false">
 					<effect type="slide" end="0,20" time="60" tween="sine" />
 					<effect type="slide" end="0,-20" time="180" tween="sine" delay="80" />
@@ -54,7 +54,7 @@
 						<include content="WidgetListCategories" condition="Library.HasContent(movies) + !Skin.HasSetting(home_no_movies_categories_widget)">
 							<param name="content_path" value="library://video/movies/"/>
 							<param name="additional_movie_items" value="true"/>
-							<param name="widget_header" value="$LOCALIZE[31148]"/>
+							<param name="widget_header" value=""/>
 							<param name="widget_target" value="videos"/>
 							<param name="list_id" value="5900"/>
 						</include>
@@ -123,7 +123,7 @@
 						<include content="WidgetListCategories" condition="Library.HasContent(tvshows) + !Skin.HasSetting(home_no_tvshows_categories_widget)">
 							<param name="content_path" value="library://video/tvshows/"/>
 							<param name="additional_tvshow_items" value="true"/>
-							<param name="widget_header" value="$LOCALIZE[31148]"/>
+							<param name="widget_header" value=""/>
 							<param name="widget_target" value="videos"/>
 							<param name="list_id" value="6900"/>
 						</include>
@@ -189,7 +189,7 @@
 						<pagecontrol>7010</pagecontrol>
 						<include content="WidgetListCategories" condition="Library.HasContent(music) + !Skin.HasSetting(home_no_music_categories_widget)">
 							<param name="content_path" value="library://music/"/>
-							<param name="widget_header" value="$LOCALIZE[31148]"/>
+							<param name="widget_header" value=""/>
 							<param name="widget_target" value="music"/>
 							<param name="list_id" value="7900"/>
 						</include>
@@ -271,7 +271,7 @@
 						<pagecontrol>8010</pagecontrol>
 						<include content="WidgetListCategories" condition="!Skin.HasSetting(home_no_addons_categories_widget)" >
 							<param name="content_path" value="addons://"/>
-							<param name="widget_header" value="$LOCALIZE[31148]"/>
+							<param name="widget_header" value=""/>
 							<param name="widget_target" value="addonbrowser"/>
 							<param name="list_id" value="8900"/>
 							<param name="visible" value="Integer.IsGreater(Container(8100).NumItems,0) | Integer.IsGreater(Container(8200).NumItems,0) | Integer.IsGreater(Container(8300).NumItems,0) | Integer.IsGreater(Container(8400).NumItems,0) | Integer.IsGreater(Container(8500).NumItems,0) | Integer.IsGreater(Container(8700).NumItems,0)"/>
@@ -353,7 +353,7 @@
 						<pagecontrol>11010</pagecontrol>
 						<include content="WidgetListCategories">
 							<param name="content_path" value="library://video/"/>
-							<param name="widget_header" value="$LOCALIZE[31148]"/>
+							<param name="widget_header" value=""/>
 							<param name="widget_target" value="videos"/>
 							<param name="list_id" value="11900"/>
 						</include>
@@ -393,7 +393,7 @@
 						<pagecontrol>12010</pagecontrol>
 						<include content="WidgetListCategories" condition="System.HasPVRAddon + !Skin.HasSetting(home_no_tv_categories_widget)">
 							<param name="content_path" value="pvr://tv/"/>
-							<param name="widget_header" value="$LOCALIZE[31148]"/>
+							<param name="widget_header" value=""/>
 							<param name="list_id" value="12900"/>
 						</include>
 						<include content="WidgetListPVR" condition="System.HasPVRAddon + !Skin.HasSetting(home_no_tv_recentlyplayed_widget)">
@@ -476,7 +476,7 @@
 						<pagecontrol>13010</pagecontrol>
 						<include content="WidgetListCategories" condition="System.HasPVRAddon + !Skin.HasSetting(home_no_radio_categories_widget)">
 							<param name="content_path" value="pvr://radio/"/>
-							<param name="widget_header" value="$LOCALIZE[31148]"/>
+							<param name="widget_header" value=""/>
 							<param name="list_id" value="13900"/>
 						</include>
 						<include content="WidgetListPVR" condition="System.HasPVRAddon + !Skin.HasSetting(home_no_radio_recentlyplayed_widget)">
@@ -740,7 +740,7 @@
 						<pagecontrol>16010</pagecontrol>
 						<include content="WidgetListCategories" condition="Library.HasContent(musicvideos) + !Skin.HasSetting(home_no_musicvideos_categories_widget)">
 							<param name="content_path" value="library://video/musicvideos/"/>
-							<param name="widget_header" value="$LOCALIZE[31148]"/>
+							<param name="widget_header" value=""/>
 							<param name="widget_target" value="videos"/>
 							<param name="list_id" value="16900"/>
 						</include>
@@ -897,12 +897,12 @@
 				<depth>DepthContentPanel</depth>
 				<include>OpenClose_Left</include>
 				<include content="ContentPanel">
-					<param name="width" value="522" />
+					<param name="width" value="150" />
 				</include>
 				<control type="fixedlist" id="9000">
 					<left>0</left>
-					<top>240</top>
-					<width>462</width>
+					<top>400</top>
+					<width>100</width>
 					<bottom>-10</bottom>
 					<movement>7</movement>
 					<focusposition>0</focusposition>
@@ -915,9 +915,9 @@
 						<control type="group">
 							<animation effect="fade" start="100" end="0" time="0">UnFocus</animation>
 							<control type="image">
-								<left>0</left>
+								<left>-3</left>
 								<top>0</top>
-								<width>462</width>
+								<width>95</width>
 								<height>95</height>
 								<texture colordiffuse="button_focus">lists/focus.png</texture>
 								<animation effect="fade" start="100" end="0" time="0" condition="[!Control.HasFocus(9000) + !ControlGroup(700).HasFocus] | System.HasActiveModalDialog">Conditional</animation>
@@ -946,16 +946,6 @@
 							<height>95</height>
 							<texture>$INFO[ListItem.Art(thumb)]</texture>
 						</control>
-						<control type="label">
-							<left>104</left>
-							<top>0</top>
-							<height>95</height>
-							<width>560</width>
-							<aligny>center</aligny>
-							<font>font37</font>
-							<label>$INFO[ListItem.Label]</label>
-							<shadowcolor>text_shadow</shadowcolor>
-						</control>
 					</focusedlayout>
 					<itemlayout height="95">
 						<control type="image">
@@ -964,16 +954,6 @@
 							<width>95</width>
 							<height>95</height>
 							<texture colordiffuse="44FFFFFF">$INFO[ListItem.Art(thumb)]</texture>
-						</control>
-						<control type="label">
-							<left>104</left>
-							<top>0</top>
-							<height>95</height>
-							<width>560</width>
-							<aligny>center</aligny>
-							<font>font37</font>
-							<label>$INFO[ListItem.Label]</label>
-							<shadowcolor>text_shadow</shadowcolor>
 						</control>
 					</itemlayout>
 					<content>
@@ -1091,36 +1071,52 @@
 					</content>
 				</control>
 				<control type="grouplist" id="700">
-					<orientation>horizontal</orientation>
+					<orientation>vertical</orientation>
 					<itemgap>0</itemgap>
-					<left>-8</left>
-					<width>480</width>
-					<height>110</height>
-					<top>100</top>
+					<left>-3</left>
+					<width>95</width>
+					<height>380</height>
+					<top>10</top>
 					<onup>SetFocus(9000,99,absolute)</onup>
 					<ondown>SetFocus(9000,0,absolute)</ondown>
 					<onright>2000</onright>
 					<align>justify</align>
 					<include content="IconButton">
 						<param name="control_id" value="804" />
+						<param name="height" value="95" />
+						<param name="width" value="95" />
+						<param name="radioposx" value="27" />
+						<param name="texturefocus" value="lists/focus.png" />
 						<param name="onclick" value="ActivateWindow(shutdownmenu)" />
 						<param name="icon" value="icons/power.png" />
 						<param name="label" value="$LOCALIZE[33060]" />
 					</include>
 					<include content="IconButton">
 						<param name="control_id" value="802" />
+						<param name="height" value="95" />
+						<param name="width" value="95" />
+						<param name="radioposx" value="27" />
+						<param name="texturefocus" value="lists/focus.png" />
 						<param name="onclick" value="ActivateWindow(settings)" />
 						<param name="icon" value="icons/settings.png" />
 						<param name="label" value="$LOCALIZE[21417]" />
 					</include>
 					<include content="IconButton">
 						<param name="control_id" value="801" />
+						<param name="height" value="95" />
+						<param name="width" value="95" />
+						<param name="radioposx" value="27" />
+						<param name="texturefocus" value="lists/focus.png" />
 						<param name="onclick" value="ActivateWindow(1107)" />
 						<param name="icon" value="icons/search.png" />
 						<param name="label" value="$LOCALIZE[137]" />
 					</include>
 					<include content="IconButton">
 						<param name="control_id" value="803" />
+						<param name="height" value="95" />
+						<param name="width" value="95" />
+						<param name="radioposx" value="27" />
+						<param name="texturefocus" value="lists/focus.png" />
 						<param name="onclick" value="Fullscreen" />
 						<param name="icon" value="icons/now-playing/fullscreen.png" />
 						<param name="label" value="$LOCALIZE[31000]" />
@@ -1128,6 +1124,10 @@
 					</include>
 					<include content="IconButton">
 						<param name="control_id" value="805" />
+						<param name="height" value="95" />
+						<param name="width" value="95" />
+						<param name="radioposx" value="27" />
+						<param name="texturefocus" value="lists/focus.png" />
 						<param name="onclick" value="ActivateWindow(playercontrols)" />
 						<param name="icon" value="icons/now-playing/fullscreen.png" />
 						<param name="label" value="$LOCALIZE[31000]" />
@@ -1169,7 +1169,7 @@
 				<animation effect="fade" start="0" end="100" time="300">WindowOpen</animation>
 				<animation effect="fade" start="100" end="0" time="200">WindowClose</animation>
 				<top>30</top>
-				<left>90</left>
+				<left>130</left>
 				<control type="image">
 					<left>4</left>
 					<top>0</top>
