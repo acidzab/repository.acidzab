@@ -186,16 +186,22 @@
 					<height>39</height>
 					<itemgap>8</itemgap>
 					<orientation>horizontal</orientation>
-					<include content="MediaFlag">
-						<param name="flag_id" value="1"/>
-						<param name="flag_visible" value="!Player.ChannelPreviewActive"/>
-						<param name="flag_label" value="$VAR[AudioCodecVar]"/>
-					</include>
-					<include content="MediaFlag">
-						<param name="flag_id" value="1"/>
-						<param name="flag_visible" value="!String.IsEmpty(MusicPlayer.Channels)"/>
-						<param name="flag_label" value="$VAR[AudioChannelsVar]"/>
-					</include>
+					<control type="image">
+						<description>Audio Codec Image</description>
+						<width>81</width>
+						<height>39</height>
+						<aspectratio>keep</aspectratio>
+						<texture>$INFO[MusicPlayer.Codec,flagging/audio/,.png]</texture>
+						<visible>!Player.ChannelPreviewActive + !String.IsEmpty(MusicPlayer.Codec)</visible>
+					</control>
+					<control type="image">
+						<description>Audio Channels Image</description>
+						<width>52</width>
+						<height>39</height>
+						<aspectratio>keep</aspectratio>
+						<texture>$INFO[MusicPlayer.Channels,flagging/audio/,.png]</texture>
+						<visible>!String.IsEmpty(MusicPlayer.Channels)</visible>
+					</control>
 					<include content="MediaFlag">
 						<param name="flag_id" value="1"/>
 						<param name="flag_visible" value="!String.IsEmpty(MusicPlayer.SampleRate)"/>
