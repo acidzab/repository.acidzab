@@ -4,7 +4,7 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-kodistubs = "*"
+kodistubs = "22.0.1rc1"
 requests = "*"
 unidecode = "*"
 
