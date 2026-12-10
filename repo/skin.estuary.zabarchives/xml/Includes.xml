@@ -305,6 +305,47 @@
 			</focusedlayout>
 		</definition>
 	</include>
+	<include name="AudioTechFlags">
+		<param name="visible">true</param>
+		<param name="height">32</param>
+		<param name="logo_width">83</param>
+		<param name="font">font_flag</param>
+		<definition>
+			<control type="image">
+				<description>Audio Icon</description>
+				<visible>$PARAM[visible]</visible>
+				<width>$PARAM[height]</width>
+				<height>$PARAM[height]</height>
+				<aspectratio align="center" aligny="center">keep</aspectratio>
+				<texture colordiffuse="button_focus">lists/audio.png</texture>
+			</control>
+			<control type="image">
+				<description>Audio Codec Flag</description>
+				<visible>$PARAM[visible] + !String.IsEmpty($PARAM[codec])</visible>
+				<width>$PARAM[logo_width]</width>
+				<height>$PARAM[height]</height>
+				<aspectratio align="center" aligny="center">keep</aspectratio>
+				<texture fallback="flags/audiocodec/fallback.png">$INFO[$PARAM[codec],flags/audiocodec/,.png]</texture>
+			</control>
+			<control type="image">
+				<description>Audio Channels Flag</description>
+				<visible>$PARAM[visible] + !String.IsEmpty($PARAM[channels])</visible>
+				<width>$PARAM[logo_width]</width>
+				<height>$PARAM[height]</height>
+				<aspectratio align="center" aligny="center">keep</aspectratio>
+				<texture fallback="flags/audiochannel/fallback.png">$INFO[$PARAM[channels],flags/audiochannel/,.png]</texture>
+			</control>
+			<control type="label">
+				<visible>$PARAM[visible]</visible>
+				<width>auto</width>
+				<height>$PARAM[height]</height>
+				<aligny>center</aligny>
+				<font>$PARAM[font]</font>
+				<shadowcolor>black</shadowcolor>
+				<label>$PARAM[label]</label>
+			</control>
+		</definition>
+	</include>
 	<include name="MediaFlags">
 		<param name="visible">true</param>
 		<definition>
@@ -493,49 +534,12 @@
 					<font>font_flag</font>
 					<label>$INFO[ListItem.Duration]</label>
 				</control>
-				<control type="image">
-					<visible>!String.IsEmpty(ListItem.FileExtension)</visible>
-					<top>0</top>
-					<width>32</width>
-					<height>32</height>
-					<aspectratio align="right" aligny="center">keep</aspectratio>
-					<texture colordiffuse="button_focus">lists/audio.png</texture>
-				</control>
-				<control type="label">
-					<visible>!String.IsEmpty(ListItem.FileExtension)</visible>
-					<left>-15</left>
-					<width>auto</width>
-					<height>32</height>
-					<aligny>center</aligny>
-					<font>font_flag</font>
-					<label>$VAR[MediaMusicPropVar]</label>
-				</control>
-			</control>
-			<control type="grouplist">
-				<visible>Player.ShowInfo + !Player.ChannelPreviewActive + Window.IsActive(visualisation)</visible>)
-				<orientation>horizontal</orientation>
-				<right>20</right>
-				<bottom>9</bottom>
-				<height>40</height>
-				<align>right</align>
-				<itemgap>15</itemgap>
-				<width>1900</width>
-				<usecontrolcoords>true</usecontrolcoords>
-				<control type="image">
-					<top>0</top>
-					<width>32</width>
-					<height>32</height>
-					<aspectratio align="right" aligny="center">keep</aspectratio>
-					<texture colordiffuse="button_focus">lists/audio.png</texture>
-				</control>
-				<control type="label">
-					<left>-15</left>
-					<width>auto</width>
-					<height>32</height>
-					<aligny>center</aligny>
-					<font>font_flag</font>
-					<label>$VAR[MediaMusicPropVar]</label>
-				</control>
+				<include content="AudioTechFlags">
+					<param name="visible" value="!String.IsEmpty(ListItem.FileExtension)"/>
+					<param name="codec" value="ListItem.FileExtension"/>
+					<param name="channels" value="ListItem.MusicChannels"/>
+					<param name="label" value="$VAR[MusicListFlagPropVar]"/>
+				</include>
 			</control>
 		</definition>
 	</include>

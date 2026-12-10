@@ -100,14 +100,14 @@
 						<scroll>true</scroll>
 						<visible>!String.IsEmpty(MusicPlayer.Genre)</visible>
 					</control>
-					<control type="image">
-						<width>190</width>
-						<height>40</height>
-						<texture fallback="flags/starrating/0.png">$INFO[MusicPlayer.UserRating,flags/starrating/,.png]</texture>
-						<aspectratio>keep</aspectratio>
-						<aligny>center</aligny>
-						<align>left</align>
-					</control>
+					<include content="AudioTechFlags">
+						<param name="height" value="35"/>
+						<param name="logo_width" value="91"/>
+						<param name="font" value="font37"/>
+						<param name="codec" value="MusicPlayer.Codec"/>
+						<param name="channels" value="MusicPlayer.Channels"/>
+						<param name="label" value="$VAR[MusicPlayerFlagPropVar]"/>
+					</include>
 				</control>
 				<control type="label">
 					<top>165</top>
