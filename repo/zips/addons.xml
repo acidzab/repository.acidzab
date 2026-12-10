@@ -300,7 +300,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="skin.confluence.zabarchives" version="5.1.5" name="Confluence" provider-name="Jezz_X, Team Kodi">
+</addon><addon id="skin.confluence.zabarchives" version="5.1.6" name="Confluence" provider-name="Jezz_X, Team Kodi">
 	<requires>
 		<import addon="xbmc.gui" version="5.18.0" />
 	</requires>

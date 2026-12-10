@@ -191,15 +191,15 @@
 						<width>81</width>
 						<height>39</height>
 						<aspectratio>keep</aspectratio>
-						<texture>$INFO[MusicPlayer.Codec,flagging/audio/,.png]</texture>
+						<texture fallback="flagging/audio/fallback.png">$INFO[MusicPlayer.Codec,flagging/audio/,.png]</texture>
 						<visible>!Player.ChannelPreviewActive + !String.IsEmpty(MusicPlayer.Codec)</visible>
 					</control>
 					<control type="image">
 						<description>Audio Channels Image</description>
-						<width>52</width>
+						<width>81</width>
 						<height>39</height>
 						<aspectratio>keep</aspectratio>
-						<texture>$INFO[MusicPlayer.Channels,flagging/audio/,.png]</texture>
+						<texture fallback="flagging/audio/channel_fallback.png">$INFO[MusicPlayer.Channels,flagging/audio/,.png]</texture>
 						<visible>!String.IsEmpty(MusicPlayer.Channels)</visible>
 					</control>
 					<include content="MediaFlag">
