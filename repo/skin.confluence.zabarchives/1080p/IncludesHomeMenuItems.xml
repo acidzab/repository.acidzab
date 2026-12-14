@@ -181,6 +181,12 @@
 			<onclick>ActivateWindow(Music,$INFO[Container(90110).ListItemNoWrap(5).FileNameAndPath],return)</onclick>
 			<visible>!String.IsEmpty(Container(90110).ListItemNoWrap(5).Label)</visible>
 		</control>
+		<control type="button" id="90118">
+			<include>ButtonHomeSubCommonValues</include>
+			<label>Album casuali</label>
+			<onclick>ActivateWindow(Music,special://skin/playlists/random_albums.xsp,return)</onclick>
+			<visible>Library.HasContent(Music)</visible>
+		</control>
 		<control type="image" id="90119">
 			<width>53</width>
 			<height>53</height>
