@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- porting della ThumbnailViewExtra (id 501) di skin.confluence.zabarchives: griglia a 3 colonne + copertina grande a destra -->
+<!-- porting della ThumbnailViewExtra (id 501) di skin.confluence.zabarchives: copertina grande a sinistra + griglia a 3 colonne a destra (paradigma Estuary) -->
 <includes>
 	<include name="View_505_ThumbExtended">
 		<control type="group">
@@ -9,7 +9,7 @@
 			<visible>Control.IsVisible(505)</visible>
 			<include>Visible_Right</include>
 			<control type="panel" id="505">
-				<left>0</left>
+				<left>780</left>
 				<top>0</top>
 				<width>1050</width>
 				<height>100%</height>
@@ -45,7 +45,7 @@
 				</focusedlayout>
 			</control>
 			<control type="group">
-				<left>1120</left>
+				<left>20</left>
 				<top>170</top>
 				<control type="image">
 					<width>700</width>
