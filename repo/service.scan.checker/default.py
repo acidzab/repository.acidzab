@@ -1,29 +1,38 @@
+import codecs
 import json
+import socket
+import time
 import uuid
+from urllib.parse import urlparse
 
 import db_scan
-import requests
 import xbmc
 import xbmcaddon
 import xbmcgui
-from requests import auth
 
-headers = {
-    "Accept": "text/event-stream",
-    "Cache-Control": "no-cache",
-    "Connection": "keep-alive",
-}
 db_params = db_scan.get_db_params()
-scan_server_url = f"{db_params.get('scanserver')}/scans/status"
-sse_auth = auth.HTTPBasicAuth(db_params.get('scanuser'), db_params.get('scanpass'))
+# server delle notifiche JSON-RPC del Kodi centrale (es. tcp://host:9090), sul centrale
+# va abilitato "Consenti controllo remoto da applicazioni su altri sistemi"
+notification_server = urlparse(db_params.get('notificationserver') or '')
+central_host = notification_server.hostname
+central_port = notification_server.port
 
 # Backoff tra i tentativi di riconnessione (secondi)
 initial_delay = 5
 max_delay = 60
 
+# attesa senza nuovi OnUpdate prima di lanciare un unico align con tutto il raccolto
+quiet_seconds = 5
+# Kodi non manda keepalive: dopo ping_after secondi di silenzio mando un ping,
+# se non arriva nulla entro dead_after la connessione è considerata morta (es. half-open)
+ping_after = 30
+dead_after = 60
+ping_payload = json.dumps({"jsonrpc": "2.0", "method": "JSONRPC.Ping", "id": "scan.checker"}).encode('utf-8')
+max_buffer = 1024 * 1024
+
 # Property sulla Home window (condivisa tra tutti gli interpreti Python di Kodi)
 # che identifica l'istanza attiva: l'ultima avviata subentra, le precedenti
-# se ne accorgono e chiudono la propria connessione SSE.
+# se ne accorgono e chiudono la propria connessione.
 home_window = xbmcgui.Window(10000)
 instance_property = 'service.scan.checker.instance'
 
@@ -37,21 +46,88 @@ def execute_addon_with_builtin(addon_id, params=None):
     xbmc.executebuiltin(builtin_cmd, True)
 
 
-def open_sse_channel():
-    # read timeout > intervallo di keepalive del server (5s): se non arriva
-    # nulla per 30s la connessione è considerata morta (es. half-open)
-    sse_channel = requests.get(scan_server_url, headers=headers, stream=True, timeout=(5, 30), auth=sse_auth)
-    sse_channel.raise_for_status()
+class CentralEvents:
+    """
+    Traduce le notifiche del Kodi centrale nelle operazioni da eseguire:
+    - scansione che ha aggiunto, aggiornato o rimosso brani o album -> 'scan' (sync completo);
+    - OnUpdate fuori da una scansione (Set*Details) o di soli artisti (RefreshArtist,
+      che per Kodi è anch'esso una scansione) -> raccolti e restituiti da take_pending.
+    """
 
-    log(f"Servizio avviato, URL: {scan_server_url}")
-    return sse_channel
+    def __init__(self):
+        self.scanning = False
+        self.library_changed = False
+        self.pending = {}
+        self.last_update = 0
+
+    def on_notification(self, method, data, now):
+        if method == 'AudioLibrary.OnScanStarted':
+            self.scanning = True
+            self.library_changed = False
+        elif method == 'AudioLibrary.OnScanFinished':
+            self.scanning = False
+            if self.library_changed:
+                self.library_changed = False
+                # il sync completo copre anche gli aggiornamenti raccolti nel frattempo
+                self.pending.clear()
+                return 'scan'
+        elif method == 'AudioLibrary.OnUpdate':
+            media_type = data.get('type')
+            if data.get('transaction'):
+                # connessione aperta a scansione già avviata: OnScanStarted perso
+                self.scanning = True
+            if self.scanning and media_type in ('song', 'album'):
+                self.library_changed = True
+            elif media_type in ('song', 'album', 'artist') and data.get('id') is not None:
+                self.pending.setdefault(media_type, set()).add(data.get('id'))
+                self.last_update = now
+        elif method == 'AudioLibrary.OnRemove':
+            # clean via scansione su path inesistente (cleanOnUpdate): arrivano solo OnRemove dei brani
+            if data.get('transaction'):
+                self.scanning = True
+            if self.scanning and data.get('type') in ('song', 'album'):
+                self.library_changed = True
+        return None
+
+    def take_pending(self, now):
+        if self.scanning or not self.pending or now - self.last_update < quiet_seconds:
+            return None
+        pending, self.pending = self.pending, {}
+        return pending
 
 
-def close_sse_channel(sse_channel):
-    try:
-        sse_channel.close()
-    except Exception:
-        pass
+def parse_messages(buffer, decoder):
+    # Kodi manda oggetti JSON concatenati senza separatori
+    messages = []
+    buffer = buffer.lstrip()
+    while buffer:
+        try:
+            message, end = decoder.raw_decode(buffer)
+        except ValueError:
+            break  # oggetto incompleto, aspetta altri byte
+        messages.append(message)
+        buffer = buffer[end:].lstrip()
+    return messages, buffer
+
+
+def get_song_folders(songs):
+    return {song.get('file').rsplit('/', 1)[0] + '/' for song in songs if song.get('file')}
+
+
+def get_paths_to_align(pending):
+    paths = set()
+    for song_id in pending.get('song', ()):
+        payload = {"jsonrpc": "2.0", "id": "1", "method": "AudioLibrary.GetSongDetails",
+                   "params": {"songid": song_id, "properties": ["file"]}}
+        song = db_scan.execute_from_central_kodi_webserver(db_params, payload).get('result', {}).get('songdetails')
+        paths |= get_song_folders([song or {}])
+    for filter_key, media_type in (('albumid', 'album'), ('artistid', 'artist')):
+        for media_id in pending.get(media_type, ()):
+            payload = {"jsonrpc": "2.0", "id": "1", "method": "AudioLibrary.GetSongs",
+                       "params": {"filter": {filter_key: media_id}, "properties": ["file"]}}
+            songs = db_scan.execute_from_central_kodi_webserver(db_params, payload).get('result', {}).get('songs')
+            paths |= get_song_folders(songs or [])
+    return sorted(paths)
 
 
 def claim_instance():
@@ -94,6 +170,78 @@ def handle_message(message):
         log(f"Comando sconosciuto: {message}")
 
 
+def align_pending(pending):
+    try:
+        paths = get_paths_to_align(pending)
+    except Exception as e:
+        log(f"Impossibile ricavare i percorsi da allineare per {pending}: {e}")
+        return
+    if not paths:
+        # senza percorsi handle_message farebbe un init completo: non è quello che è cambiato
+        log(f"Nessun percorso da allineare per {pending}")
+        return
+    handle_message({'operation': 'align', 'paths': paths})
+
+
+def open_central_channel():
+    if not central_host or not central_port:
+        raise ValueError(f"notificationserver non valido in centralsettings.json: {db_params.get('notificationserver')!r}")
+    sock = socket.create_connection((central_host, central_port), timeout=5)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    sock.settimeout(1)  # recv a passi di 1s per controllare chiusura, ping e align in attesa
+    log(f"Servizio avviato, in ascolto su {central_host}:{central_port}")
+    return sock
+
+
+def listen_central_events(sock, should_stop):
+    events = CentralEvents()
+    decoder = json.JSONDecoder()
+    text_decoder = codecs.getincrementaldecoder('utf-8')()
+    buffer = ''
+    last_received = time.monotonic()
+    pinged = False
+
+    while not should_stop():
+        now = time.monotonic()
+        try:
+            chunk = sock.recv(65536)
+            if not chunk:
+                log("Connessione chiusa dal Kodi centrale")
+                return
+            last_received = now
+            pinged = False
+            buffer += text_decoder.decode(chunk)
+            messages, buffer = parse_messages(buffer, decoder)
+            if len(buffer) > max_buffer:
+                log("Buffer JSON-RPC non valido, lo scarto")
+                buffer = ''
+            for message in messages:
+                method = message.get('method')
+                if not method:
+                    continue  # risposte (es. al ping)
+                data = (message.get('params') or {}).get('data') or {}
+                if events.on_notification(method, data, now) == 'scan':
+                    handle_message({'operation': 'scan'})
+        except socket.timeout:
+            idle = now - last_received
+            if idle > dead_after:
+                raise ConnectionError(f"Nessuna risposta dal Kodi centrale da {int(idle)}s")
+            if idle > ping_after and not pinged:
+                sock.sendall(ping_payload)
+                pinged = True
+
+        pending = events.take_pending(time.monotonic())
+        if pending:
+            align_pending(pending)
+
+
+def close_central_channel(sock):
+    try:
+        sock.close()
+    except Exception:
+        pass
+
+
 def execute_service():
     addon_name = xbmcaddon.Addon().getAddonInfo('name')
     log(addon_name)
@@ -105,44 +253,22 @@ def execute_service():
         return monitor.abortRequested() or not is_active_instance(token)
 
     while not should_stop():
-        sse_channel = None
+        sock = None
         try:
-            sse_channel = open_sse_channel()
+            sock = open_central_channel()
             delay = initial_delay  # connessione riuscita: reset del backoff
-
-            # il controllo avviene ad ogni riga, heartbeat compresi (ogni 5s),
-            # quindi un'istanza soppiantata chiude entro pochi secondi
-            for line in sse_channel.iter_lines(decode_unicode=True):
-                if should_stop():
-                    break
-                if not line:
-                    continue
-                line = line.strip()
-
-                # ignora heartbeat
-                if line.startswith(":"):
-                    continue
-
-                if line.startswith('data:'):
-                    try:
-                        message = json.loads(line[5:].strip())
-                    except ValueError as e:
-                        log(f"Messaggio SSE non valido: {e}")
-                        continue
-                    handle_message(message)
-
+            listen_central_events(sock, should_stop)
             if not is_active_instance(token):
                 log("Subentrata una nuova istanza, chiudo la connessione")
                 break
-            log("Stream chiuso dal server")
         except Exception as e:
-            log(f"Errore ricezione SSE: {e}")
+            log(f"Errore ricezione notifiche dal Kodi centrale: {e}")
         finally:
-            if sse_channel is not None:
-                close_sse_channel(sse_channel)
+            if sock is not None:
+                close_central_channel(sock)
 
         # attesa prima della riconnessione, interrompibile alla chiusura di Kodi
-        log(f"Riconnessione con lo scan poller tra {delay}s")
+        log(f"Riconnessione con il Kodi centrale tra {delay}s")
         waited = 0
         while waited < delay and not should_stop():
             if monitor.waitForAbort(1):
