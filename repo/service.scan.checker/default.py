@@ -1,21 +1,18 @@
-import codecs
 import json
-import socket
 import time
 import uuid
-from urllib.parse import urlparse
 
+import certifi
 import db_scan
+import websocket
 import xbmc
 import xbmcaddon
 import xbmcgui
 
 db_params = db_scan.get_db_params()
-# server delle notifiche JSON-RPC del Kodi centrale (es. tcp://host:9090), sul centrale
+# WebSocket JSON-RPC del Kodi centrale (es. ws://host:9090/jsonrpc o wss://dominio/jsonrpc), sul centrale
 # va abilitato "Consenti controllo remoto da applicazioni su altri sistemi"
-notification_server = urlparse(db_params.get('notificationserver') or '')
-central_host = notification_server.hostname
-central_port = notification_server.port
+notification_server = db_params.get('notificationserver')
 
 # Backoff tra i tentativi di riconnessione (secondi)
 initial_delay = 5
@@ -23,12 +20,12 @@ max_delay = 60
 
 # attesa senza nuovi OnUpdate prima di lanciare un unico align con tutto il raccolto
 quiet_seconds = 5
-# Kodi non manda keepalive: dopo ping_after secondi di silenzio mando un ping,
+# Kodi non manda keepalive: dopo ping_after secondi di silenzio mando un ping (tiene viva
+# anche la connessione verso proxy come Cloudflare, che chiudono dopo 100s di inattività),
 # se non arriva nulla entro dead_after la connessione è considerata morta (es. half-open)
 ping_after = 30
 dead_after = 60
-ping_payload = json.dumps({"jsonrpc": "2.0", "method": "JSONRPC.Ping", "id": "scan.checker"}).encode('utf-8')
-max_buffer = 1024 * 1024
+ping_payload = json.dumps({"jsonrpc": "2.0", "method": "JSONRPC.Ping", "id": "scan.checker"})
 
 # Property sulla Home window (condivisa tra tutti gli interpreti Python di Kodi)
 # che identifica l'istanza attiva: l'ultima avviata subentra, le precedenti
@@ -94,20 +91,6 @@ class CentralEvents:
             return None
         pending, self.pending = self.pending, {}
         return pending
-
-
-def parse_messages(buffer, decoder):
-    # Kodi manda oggetti JSON concatenati senza separatori
-    messages = []
-    buffer = buffer.lstrip()
-    while buffer:
-        try:
-            message, end = decoder.raw_decode(buffer)
-        except ValueError:
-            break  # oggetto incompleto, aspetta altri byte
-        messages.append(message)
-        buffer = buffer[end:].lstrip()
-    return messages, buffer
 
 
 def get_song_folders(songs):
@@ -184,50 +167,44 @@ def align_pending(pending):
 
 
 def open_central_channel():
-    if not central_host or not central_port:
-        raise ValueError(f"notificationserver non valido in centralsettings.json: {db_params.get('notificationserver')!r}")
-    sock = socket.create_connection((central_host, central_port), timeout=5)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-    sock.settimeout(1)  # recv a passi di 1s per controllare chiusura, ping e align in attesa
-    log(f"Servizio avviato, in ascolto su {central_host}:{central_port}")
-    return sock
+    if not notification_server:
+        raise ValueError("notificationserver mancante in centralsettings.json")
+    # certificati di certifi (già presente tramite requests): su alcune piattaforme (es. Android)
+    # Python non trova i certificati di sistema e le connessioni wss fallirebbero
+    channel = websocket.create_connection(notification_server, timeout=10, sslopt={'ca_certs': certifi.where()})
+    channel.settimeout(1)  # recv a passi di 1s per controllare chiusura, ping e align in attesa
+    log(f"Servizio avviato, in ascolto su {notification_server}")
+    return channel
 
 
-def listen_central_events(sock, should_stop):
+def listen_central_events(channel, should_stop):
     events = CentralEvents()
-    decoder = json.JSONDecoder()
-    text_decoder = codecs.getincrementaldecoder('utf-8')()
-    buffer = ''
     last_received = time.monotonic()
     pinged = False
 
     while not should_stop():
         now = time.monotonic()
         try:
-            chunk = sock.recv(65536)
-            if not chunk:
-                log("Connessione chiusa dal Kodi centrale")
-                return
+            frame = channel.recv()
             last_received = now
             pinged = False
-            buffer += text_decoder.decode(chunk)
-            messages, buffer = parse_messages(buffer, decoder)
-            if len(buffer) > max_buffer:
-                log("Buffer JSON-RPC non valido, lo scarto")
-                buffer = ''
-            for message in messages:
-                method = message.get('method')
-                if not method:
-                    continue  # risposte (es. al ping)
+            # Kodi manda una notifica per messaggio WebSocket
+            try:
+                message = json.loads(frame)
+            except ValueError as e:
+                log(f"Messaggio JSON-RPC non valido: {e}")
+                continue
+            method = message.get('method')
+            if method:  # le risposte (es. al ping) non hanno method
                 data = (message.get('params') or {}).get('data') or {}
                 if events.on_notification(method, data, now) == 'scan':
                     handle_message({'operation': 'scan'})
-        except socket.timeout:
+        except websocket.WebSocketTimeoutException:
             idle = now - last_received
             if idle > dead_after:
                 raise ConnectionError(f"Nessuna risposta dal Kodi centrale da {int(idle)}s")
             if idle > ping_after and not pinged:
-                sock.sendall(ping_payload)
+                channel.send(ping_payload)
                 pinged = True
 
         pending = events.take_pending(time.monotonic())
@@ -235,9 +212,9 @@ def listen_central_events(sock, should_stop):
             align_pending(pending)
 
 
-def close_central_channel(sock):
+def close_central_channel(channel):
     try:
-        sock.close()
+        channel.close()
     except Exception:
         pass
 
@@ -253,19 +230,19 @@ def execute_service():
         return monitor.abortRequested() or not is_active_instance(token)
 
     while not should_stop():
-        sock = None
+        channel = None
         try:
-            sock = open_central_channel()
+            channel = open_central_channel()
             delay = initial_delay  # connessione riuscita: reset del backoff
-            listen_central_events(sock, should_stop)
+            listen_central_events(channel, should_stop)
             if not is_active_instance(token):
                 log("Subentrata una nuova istanza, chiudo la connessione")
                 break
         except Exception as e:
             log(f"Errore ricezione notifiche dal Kodi centrale: {e}")
         finally:
-            if sock is not None:
-                close_central_channel(sock)
+            if channel is not None:
+                close_central_channel(channel)
 
         # attesa prima della riconnessione, interrompibile alla chiusura di Kodi
         log(f"Riconnessione con il Kodi centrale tra {delay}s")

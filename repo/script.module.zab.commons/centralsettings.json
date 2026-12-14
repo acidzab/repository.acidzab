@@ -7,7 +7,7 @@
   "rpcserverpass": "",
   "sourcetype": "webdav/samba",
   "downloadfolder": "",
-  "notificationserver": "",
+  "notificationserver": "wss://host/jsonrpc",
   "sambasource": "",
   "webdavsource": "",
   "centralplaylist": "",
