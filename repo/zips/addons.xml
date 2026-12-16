@@ -117,7 +117,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.genres.preloader" name="Genres Preloader" version="1.0.7" provider-name="AcidZab">
+</addon><addon id="script.genres.preloader" name="Genres Preloader" version="1.0.8" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
     </requires>

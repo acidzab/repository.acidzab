@@ -13,7 +13,7 @@ genres_local = xbmcvfs.translatePath(genres_local_special)
 def execute_party_mode_from_playlist():
     current_item = sys.listitem
     label = current_item.getLabel()
-    file_name = re.sub(r"(\W+)", '', label.lower(), flags=re.MULTILINE) + ".xsp"
+    file_name = re.sub(r"[^\w-]+", '', label.lower()) + ".xsp"
     playlist_path = os.path.join(genres_local, file_name)
     xbmc.executebuiltin(f"PlayerControl(Partymode({playlist_path}))")
     full_screen_payload = {"jsonrpc": "2.0", "method": "GUI.SetFullscreen", "id": "1", "params": {"fullscreen": True}}

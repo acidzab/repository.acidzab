@@ -117,7 +117,7 @@ def get_filename_by_genre(genres, file_extension):
     filename_by_genre = {}
     for genre in genres:
         genre_name = genre.get('label')
-        file_name = re.sub(r"(\W+)", '', genre_name.lower(), flags=re.MULTILINE)
+        file_name = re.sub(r"[^\w-]+", '', genre_name.lower())
         filename_by_genre[genre_name] = file_name + file_extension
     return filename_by_genre
 
