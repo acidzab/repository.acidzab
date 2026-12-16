@@ -762,6 +762,8 @@ def force_path_rescan(paths_to_scan):
 
 def align_media_to_central_db(paths, local_paths, exec_mode, db_params):
     progress = xbmcgui.DialogProgressBG()
+    # create prima del try: se il finally chiama close() su un dialog mai creato, maschera l'errore reale
+    progress.create(addon_name, message='Allineo i dati artista')
     try:
         local_props = get_properties(False, db_params)
         local_last_scanned = local_props.get('librarylastupdated')
@@ -811,12 +813,11 @@ def align_media_to_central_db(paths, local_paths, exec_mode, db_params):
 
         for artist_to_sync in artists_to_sync:
             if artist_to_sync.get('artistid'):
-                artists_id_central.update(artist_to_sync.get('artistid'))
+                artists_id_central.add(artist_to_sync.get('artistid'))
             if artist_to_sync.get('localartistid'):
-                artists_id_local.update(artist_to_sync.get('localartistid'))
+                artists_id_local.add(artist_to_sync.get('localartistid'))
 
         # Allineo i dati degli artisti col db centrale
-        progress.create(addon_name, message='Allineo i dati artista')
         central_artists_data = get_artists_data(artists_id_central, db_params, True)
         local_artists_data = get_artists_data(artists_id_local, db_params, False)
         central_artists_by_mbid = {artist.get('mbid'): artist for artist in central_artists_data}
