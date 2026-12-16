@@ -1,0 +1,10 @@
+# JetBrains (PyCharm)
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Python
+__pycache__/
+*.py[cod]
