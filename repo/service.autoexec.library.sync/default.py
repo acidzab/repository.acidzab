@@ -369,7 +369,9 @@ def get_paths_to_clean_on_update(paths, db_params, central_paths):
             '''
     local_results = []
     paths_to_check = [db_scan.convert_from_smb_to_davs(path) if use_webdav else path for path in paths]
-    chunks = [paths_to_check[i:i + sqlite_params_limit] for i in range(0, len(paths_to_check), sqlite_params_limit)]
+    # each OR adds a level to SQLite's expression tree (max depth 1000), so chunk well below that
+    chunk_size = 500
+    chunks = [paths_to_check[i:i + chunk_size] for i in range(0, len(paths_to_check), chunk_size)]
     with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
         for chunk in chunks:
             placeholders = ' OR '.join(['path.strPath LIKE ?||\'%\''] * len(chunk))
