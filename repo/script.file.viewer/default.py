@@ -122,6 +122,16 @@ def add_new_view_record(sqlite_db, directory, view_mode, sort_method, exsisting_
         db_scan.execute_on_db(sqlite_db, insert_query, insert_values)
 
 
+def remove_stale_view_records(sqlite_db, valid_paths, view_mode):
+    # tocca solo i record creati dall'addon (stessa skin/window/viewMode), non le viste impostate a mano
+    select_query = "SELECT path FROM view WHERE skin = ? AND window = 10502 AND viewMode = ?"
+    rows = db_scan.execute_on_db(sqlite_db, select_query, (confluence_skin_dir, view_mode))
+    stale_records = [(path, confluence_skin_dir, view_mode) for (path,) in rows if path not in valid_paths]
+    if stale_records:
+        delete_query = "DELETE FROM view WHERE path = ? AND skin = ? AND window = 10502 AND viewMode = ?"
+        db_scan.execute_on_db(sqlite_db, delete_query, stale_records, True)
+
+
 def force_confluence_wall_view_for_files(sqlite_db, directory, exsisting_paths):
     add_new_view_record(sqlite_db, directory, 66036, 1, exsisting_paths, confluence_skin_dir)
 
@@ -193,6 +203,9 @@ def convert_to_thumb_view(paths_to_convert, use_webdav, id_albums, exec_mode, so
                     force_confluence_wall_view_for_files(sqlite_db, directory, exsisting_paths)
                     percentuale = (step / total_dirs_to_process) * 100
                     progress.update(message=directory, percent=int(percentuale))
+                # solo in init paths_to_convert contiene tutte le cartelle: in scan cancellerebbe quelle non rescansionate
+                if exec_mode == 'init':
+                    remove_stale_view_records(sqlite_db, set(paths_to_convert), 66036)
         finally:
             progress.close()
         progress.create(addon_name, message='Precarico le miniature sui file')
@@ -403,6 +416,7 @@ def convert_playlists_to_info_media_view():
                 add_new_view_record(sqlite_db, playlist_path, 66042, 22, exsisting_playlists, confluence_skin_dir)
                 percentuale = (step / len(playlists)) * 100
                 progress.update(message=playlist, percent=int(percentuale))
+            remove_stale_view_records(sqlite_db, set(playlists_paths), 66042)
     finally:
         progress.close()
 
