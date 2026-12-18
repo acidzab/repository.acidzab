@@ -84,11 +84,20 @@ def scan_folders(paths_to_scan):
     monitor = ScanMonitor()
     for path_to_scan in paths_to_scan:
         monitor.reset()
+        # directory vuota: Kodi scansiona tutte le sorgenti
         scan_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.Scan", "id": "1",
                         "params": {"directory": path_to_scan}}
         xbmc.executeJSONRPC(json.dumps(scan_payload, ensure_ascii=False))
         if monitor.wait_for_scan():
-            xbmc.log(f"Scansione completata per: {path_to_scan}", xbmc.LOGINFO)
+            xbmc.log(f"Scansione completata per: {path_to_scan or 'tutte le sorgenti'}", xbmc.LOGINFO)
+
+
+def get_local_sources():
+    json_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.GetSources", "id": "1",
+                    "params": {"properties": ["file"]}}
+    response = json.loads(xbmc.executeJSONRPC(json.dumps(json_payload)))
+    sources = (response.get('result') or {}).get('sources') or []
+    return {source.get('file') for source in sources}
 
 
 def get_song_by_file(id_albums, call_central, db_params):
@@ -1207,11 +1216,14 @@ def trigger_scan():
                 path = db_scan.convert_from_smb_to_davs(path)
             if path not in paths_to_scan_local:
                 paths_to_scan_local.append(path)
+    full_align = db_scan.read_params().get('scope') == ['sources']
     if exec_mode != 'align':
         force_path_rescan(paths_to_scan_local)
-        scan_folders(paths_to_scan_local)
+        # input pari a tutte le sorgenti: una scansione completa invece di una per sorgente
+        full_scan = bool(paths_to_scan_local) and set(paths_to_scan_local) == get_local_sources()
+        full_align = full_align or full_scan
+        scan_folders([''] if full_scan else paths_to_scan_local)
     clean_paths()
-    full_align = db_scan.read_params().get('scope') == ['sources']
     align_media_to_central_db(paths_to_scan, paths_to_scan_local, exec_mode, db_params, full_align)
     align_monitor = AlignMonitor()
     if align_monitor.wait_for_align():
