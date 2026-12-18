@@ -12,6 +12,8 @@ import db_scan
 addon_name = xbmcaddon.Addon().getAddonInfo('name')
 sqlite_params_limit = 999
 mariadb_params_limit = 1000
+# oltre questa soglia allo scanner trigger si passano le sorgenti coinvolte invece delle singole cartelle
+max_single_paths = 100
 
 
 class ScanMonitor(xbmc.Monitor):
@@ -186,13 +188,28 @@ def get_sources(db_params):
             sources}
 
 
+def build_scanner_params(paths, exec_mode, db_params, central_paths):
+    paths = [path for path in paths if path]
+    scope = ''
+    if len(paths) > max_single_paths:
+        sources = get_sources(db_params)
+        # i path spariti dal centrale restano singoli: Kodi (con cleanonupdate) toglie dal db solo una cartella
+        # inesistente passata direttamente, scansionando la sorgente non la visita.
+        # Gli altri vengono sostituiti dalla loro sorgente; quelli fuori da ogni sorgente restano singoli
+        paths = sorted({path if path not in central_paths
+                        else next((source for source in sources if path.startswith(source)), path)
+                        for path in paths})
+        scope = ';scope=sources'
+    query_string = ';'.join([f"path={path}" for path in paths])
+    return db_scan.encode_string(f'?{query_string};mode={exec_mode}{scope}', safe_chars='()!')
+
+
 def init_music_database():
     db_params = db_scan.get_db_params()
-    paths_to_scan = sync_paths_to_scan(db_params)
+    paths_to_scan, central_paths = sync_paths_to_scan(db_params)
     params = '?mode=init'
     if paths_to_scan and not xbmc.getCondVisibility('Library.IsScanningMusic'):
-        query_string = ';'.join([f"path={path}" for path in paths_to_scan if path])
-        params = db_scan.encode_string(f'?{query_string};mode=init', safe_chars='()!')
+        params = build_scanner_params(paths_to_scan, 'init', db_params, central_paths)
     execute_addon_with_builtin('script.scanner.trigger', params)
     monitor = ScanMonitor()
     if monitor.wait_for_scan():
@@ -351,7 +368,7 @@ def sync_paths_to_scan(db_params):
     paths_to_scan.update(albums_to_align)
     local_paths_to_clean = get_paths_to_clean_on_update(paths_to_scan, db_params, central_paths)
     paths_to_scan.update(local_paths_to_clean)
-    return paths_to_scan
+    return paths_to_scan, central_paths
 
 
 def emit_final_dialog(addon_name):
@@ -388,10 +405,9 @@ def sync_library():
     log(addon_name)
     db_params = db_scan.get_db_params()
     exec_mode = 'scan'
-    current_scans = sync_paths_to_scan(db_params)
+    current_scans, central_paths = sync_paths_to_scan(db_params)
     if current_scans and not xbmc.getCondVisibility('Library.IsScanningMusic'):
-        query_string = ';'.join([f"path={path}" for path in current_scans if path])
-        params = db_scan.encode_string(f'?{query_string};mode={exec_mode}', safe_chars='()!')
+        params = build_scanner_params(current_scans, exec_mode, db_params, central_paths)
         execute_addon_with_builtin('script.scanner.trigger', params)
         monitor = ScanMonitor()
         if monitor.wait_for_scan():

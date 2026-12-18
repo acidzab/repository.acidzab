@@ -760,14 +760,16 @@ def force_path_rescan(paths_to_scan):
             db_scan.execute_on_db(sqlite_db, update_query, paths_to_force, True)
 
 
-def align_media_to_central_db(paths, local_paths, exec_mode, db_params):
+def align_media_to_central_db(paths, local_paths, exec_mode, db_params, full_align=False):
     progress = xbmcgui.DialogProgressBG()
     # create prima del try: se il finally chiama close() su un dialog mai creato, maschera l'errore reale
     progress.create(addon_name, message='Allineo i dati artista')
     try:
         local_props = get_properties(False, db_params)
         local_last_scanned = local_props.get('librarylastupdated')
-        media_by_id = get_media_details_from_directory(paths, local_paths, db_params)
+        # con le sorgenti intere non si esplorano le cartelle via GetDirectory: media_by_id vuoto
+        # porta all'allineamento completo a batch, lo stesso usato dall'init senza path
+        media_by_id = {} if full_align else get_media_details_from_directory(paths, local_paths, db_params)
         albums_id_central = []
         albums_id_local = []
         songs_id_central = []
@@ -836,7 +838,7 @@ def align_media_to_central_db(paths, local_paths, exec_mode, db_params):
         update_artist_records(central_artists_by_mbid, local_artists_by_mbid, artists_to_update)
 
         progress.update(message='Allineo i cofanetti')
-        enforce_to_boxset(albums_id_local, exec_mode)
+        enforce_to_boxset(albums_id_local, 'init' if full_align else exec_mode)
 
         progress.update(message='Allineo gli artwork')
         central_album_arts = get_artworks_by_key(albums_id_central, 'album', db_params, True)
@@ -1190,7 +1192,8 @@ def trigger_scan():
         force_path_rescan(paths_to_scan_local)
         scan_folders(paths_to_scan_local)
     clean_paths()
-    align_media_to_central_db(paths_to_scan, paths_to_scan_local, exec_mode, db_params)
+    full_align = db_scan.read_params().get('scope') == ['sources']
+    align_media_to_central_db(paths_to_scan, paths_to_scan_local, exec_mode, db_params, full_align)
     align_monitor = AlignMonitor()
     if align_monitor.wait_for_align():
         align_monitor.reset()
