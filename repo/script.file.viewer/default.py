@@ -3,7 +3,7 @@ import os
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
 
 import xbmc
 import xbmcaddon
@@ -219,13 +219,7 @@ def convert_to_thumb_view(paths_to_convert, use_webdav, id_albums, exec_mode, so
 
 
 def get_kodi_image_path(art_url):
-    # decodifico il file path con il path image per Kodi per triggerare il job di cache
-    # Kodi goes lowercase and doesn't encode some chars
-    texture_url = 'image://{0}/'.format(quote(art_url, '()!'))
-    texture_url = re.sub(r'%[0-9A-F]{2}', lambda mo: mo.group().lower(), texture_url)
-    # Sostituisci manualmente il carattere `~` con la sua codifica
-    texture_url = texture_url.replace('~', '%7e')
-    return texture_url
+    return db_scan.to_kodi_image_url(art_url)
 
 
 # ottengo gli art album da esporre quando si consultano le cartelle dalla vista per sorgenti (File su Kodi)

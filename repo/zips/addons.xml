@@ -100,10 +100,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.file.viewer" name="File Viewer" version="1.5.4" provider-name="AcidZab">
+</addon><addon id="script.file.viewer" name="File Viewer" version="1.5.5" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.8" />
+        <import addon="script.module.zab.commons" version="1.0.10" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -139,10 +139,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.label.preloader" name="Label Preloader" version="3.3.4" provider-name="AcidZab">
+</addon><addon id="script.label.preloader" name="Label Preloader" version="3.3.5" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.8" />
+        <import addon="script.module.zab.commons" version="1.0.10" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -173,7 +173,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.module.zab.commons" name="Zab Commons Utils" version="1.0.9" provider-name="AcidZab">
+</addon><addon id="script.module.zab.commons" name="Zab Commons Utils" version="1.0.10" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.requests" version="2.31.0" />
@@ -206,10 +206,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.scanner.trigger" name="Scanner Trigger" version="1.6.10" provider-name="AcidZab">
+</addon><addon id="script.scanner.trigger" name="Scanner Trigger" version="1.6.11" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.8" />
+        <import addon="script.module.zab.commons" version="1.0.10" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -231,10 +231,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.texture.cache.cleaner" name="Texture Cache Cleaner" version="1.2.5" provider-name="AcidZab">
+</addon><addon id="script.texture.cache.cleaner" name="Texture Cache Cleaner" version="1.2.6" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.8" />
+        <import addon="script.module.zab.commons" version="1.0.10" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -248,10 +248,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.texture.refresh" name="Texture Refresher" version="3.3.9" provider-name="AcidZab">
+</addon><addon id="script.texture.refresh" name="Texture Refresher" version="3.3.10" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.8" />
+        <import addon="script.module.zab.commons" version="1.0.10" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>

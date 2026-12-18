@@ -1,7 +1,7 @@
 import json
 import os
 import re
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
 
 import db_scan
 import unicodedata
@@ -161,11 +161,7 @@ def get_label_logos(textures):
         for file in files:
             if file.endswith('.jpg') or file.endswith('.png'):
                 file_path = f'{etichette_base_path + directory}/{file}'
-                # Kodi goes lowercase and doesn't encode some chars
-                result = 'image://{0}/'.format(quote(file_path, '()!'))
-                result = re.sub(r'%[0-9A-F]{2}', lambda mo: mo.group().lower(), result)
-                # Sostituisci manualmente il carattere `~` con la sua codifica
-                result = result.replace('~', '%7e')
+                result = db_scan.to_kodi_image_url(file_path)
                 if result in textures:
                     label_logos[file] = result
     return label_logos
@@ -217,13 +213,7 @@ def get_songs_by_albums(id_albums):
 
 
 def get_kodi_image_path(file_path):
-    # decodifico il file path con il path image per Kodi per triggerare il job di cache
-    # Kodi goes lowercase and doesn't encode some chars
-    texture_url = 'image://music@{0}/'.format(quote(file_path, '()!'))
-    texture_url = re.sub(r'%[0-9A-F]{2}', lambda mo: mo.group().lower(), texture_url)
-    # Sostituisci manualmente il carattere `~` con la sua codifica
-    texture_url = texture_url.replace('~', '%7e')
-    return texture_url
+    return db_scan.to_kodi_image_url(file_path, 'music')
 
 
 def get_albums_by_ids(id_albums):

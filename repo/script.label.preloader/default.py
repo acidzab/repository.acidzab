@@ -3,7 +3,7 @@ import os
 import re
 import string
 import xml.etree.ElementTree as ET
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
 from xml.dom import minidom
 
 import db_scan
@@ -189,13 +189,7 @@ def preload_new_labels_on_texture_cache():
 
 
 def get_kodi_image_path(file_path):
-    # decodifico il file path con il path image per Kodi per triggerare il job di cache
-    # Kodi goes lowercase and doesn't encode some chars
-    texture_url = 'image://{0}/'.format(quote(file_path, '()!'))
-    texture_url = re.sub(r'%[0-9A-F]{2}', lambda mo: mo.group().lower(), texture_url)
-    # Sostituisci manualmente il carattere `~` con la sua codifica
-    texture_url = texture_url.replace('~', '%7e')
-    return texture_url
+    return db_scan.to_kodi_image_url(file_path)
 
 
 def get_label_paths_from_location(location):

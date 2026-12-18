@@ -28,8 +28,10 @@ def convert_from_davs_to_smb(davs_path):
     smb_source_base = db_params.get('sambasource')
     webdav_source_base = db_params.get('webdavsource')
     unquoted_davs = unquote(davs_path)
-    smb_path = unquoted_davs.replace(webdav_source_base, smb_source_base)
-    return smb_path
+    # fuori dalla sorgente webdav (o già samba) il path resta com'è invece di subire sostituzioni a metà
+    if not webdav_source_base or not unquoted_davs.startswith(webdav_source_base):
+        return davs_path
+    return f'{smb_source_base}{unquoted_davs[len(webdav_source_base):]}'
 
 
 # Funzione per dividere in chunk
@@ -63,12 +65,27 @@ def encode_string(string_to_encode, safe_chars='()=!$,*+:@/&\''):
     return encoded_string
 
 
+# come URIUtils::URLEncode di Kodi (Piers, RFC1738): restano solo ASCII alfanumerici e -._!(),
+# il resto byte per byte UTF-8 in %xx minuscolo
+def kodi_url_encode(value):
+    return ''.join(chr(b) if chr(b).isascii() and (chr(b).isalnum() or chr(b) in '-._!()') else f'%{b:02x}'
+                   for b in value.encode('utf-8'))
+
+
+# come CImageFileURL::ToString di Kodi: image://[tipo@]<path codificato>/ (es. tipo 'music' per le art embedded)
+def to_kodi_image_url(file_path, special_type=''):
+    user = f'{kodi_url_encode(special_type)}@' if special_type else ''
+    return f'image://{user}{kodi_url_encode(file_path)}/'
+
+
 def convert_from_smb_to_davs(smb_path):
     db_params = get_db_params()
     smb_source_base = db_params.get('sambasource')
     webdav_source_base = db_params.get('webdavsource')
-    path_without_prefix = smb_path.replace(smb_source_base, '')
-    dav_path = encode_string(path_without_prefix)
+    # fuori dalla sorgente samba (o già webdav) il path resta com'è invece di finire codificato sotto la base dav
+    if not smb_source_base or not smb_path.startswith(smb_source_base):
+        return smb_path
+    dav_path = encode_string(smb_path[len(smb_source_base):])
     dav_path = f'{webdav_source_base}{dav_path}'
     return dav_path
 

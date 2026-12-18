@@ -1,6 +1,4 @@
 import json
-import re
-from urllib.parse import quote
 
 import xbmc
 import xbmcaddon
@@ -50,10 +48,7 @@ def get_textures():
 def encode_to_kodi_image_url(art_url, img_url_prefix):
     encoded_url = art_url
     if not art_url.startswith('image://'):
-        encoded_url = img_url_prefix.format(quote(art_url, '()!'))
-        # Sostituisci manualmente il carattere `~` con la sua codifica
-        encoded_url = encoded_url.replace('~', '%7e')
-        encoded_url = re.sub(r'%[0-9A-F]{2}', lambda mo: mo.group().lower(), encoded_url)
+        encoded_url = img_url_prefix.format(db_scan.kodi_url_encode(art_url))
     return encoded_url
 
 
