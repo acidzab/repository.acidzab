@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <colors>
-	<color name="primary_background">FF966300</color>
+	<color name="primary_background">FE966300</color>
 	<color name="secondary_background">33FFFF00</color>
-	<color name="dialog_tint">FF2B2B22</color>
-	<color name="dialog_header_tint">FF9D810A</color>
-	<color name="button_focus">FFCFA700</color>
+	<color name="dialog_tint">FE2B2B22</color>
+	<color name="dialog_header_tint">FE9D810A</color>
+	<color name="button_focus">FECFA700</color>
 	<color name="button_alt_focus">80CFA700</color>
-	<color name="selected">FFFFF000</color>
+	<color name="selected">FEFFF000</color>
 </colors>

@@ -3,12 +3,15 @@
 	<default type="image">
 		<texture></texture>
 		<aspectratio>stretch</aspectratio>
+		<!-- alpha FE: con fronttobackrendering le texture opache verrebbero coperte dalla visualizzazione -->
+		<colordiffuse>FEFFFFFF</colordiffuse>
 	</default>
 	<default type="multiimage">
 		<aspectratio align="center">scale</aspectratio>
 		<fadetime>800</fadetime>
 		<timeperimage>7000</timeperimage>
 		<randomize>true</randomize>
+		<colordiffuse>FEFFFFFF</colordiffuse>
 	</default>
 	<default type="label">
 		<label></label>
@@ -35,6 +38,7 @@
 		<textoffsetx>7</textoffsetx>
 		<aligny>center</aligny>
 		<pulseonselect>no</pulseonselect>
+		<colordiffuse>FEFFFFFF</colordiffuse>
 	</default>
 	<default type="togglebutton">
 		<texturefocus border="21" colordiffuse="button_focus">buttons/button-fo.png</texturefocus>
@@ -45,6 +49,7 @@
 		<font>font13</font>
 		<disabledcolor>disabled</disabledcolor>
 		<pulseonselect>no</pulseonselect>
+		<colordiffuse>FEFFFFFF</colordiffuse>
 	</default>
 	<default type="textbox">
 		<align>left</align>
@@ -114,6 +119,7 @@
 		<align>left</align>
 		<aligny>center</aligny>
 		<pulseonselect>no</pulseonselect>
+		<colordiffuse>FEFFFFFF</colordiffuse>
 	</default>
 	<default type="colorbutton">
 		<colorwidth>150</colorwidth>
@@ -127,10 +133,11 @@
 		<align>left</align>
 		<aligny>center</aligny>
 		<pulseonselect>no</pulseonselect>
+		<colordiffuse>FEFFFFFF</colordiffuse>
 	</default>
 	<default type="scrollbar">
 		<texturesliderbackground colordiffuse="29FFFFFF">colors/white.png</texturesliderbackground>
-		<texturesliderbar colordiffuse="FFAAAAAA">colors/white.png</texturesliderbar>
+		<texturesliderbar colordiffuse="FEAAAAAA">colors/white.png</texturesliderbar>
 		<texturesliderbarfocus colordiffuse="button_focus">colors/white.png</texturesliderbarfocus>
 		<textureslidernib></textureslidernib>
 		<textureslidernibfocus></textureslidernibfocus>
@@ -183,5 +190,6 @@
 		<textoffsetx>7</textoffsetx>
 		<aligny>center</aligny>
 		<pulseonselect>no</pulseonselect>
+		<colordiffuse>FEFFFFFF</colordiffuse>
 	</default>
 </includes>

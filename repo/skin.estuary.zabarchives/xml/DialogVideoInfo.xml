@@ -90,7 +90,7 @@
 					<width>526</width>
 					<height>801</height>
 					<aspectratio>stretch</aspectratio>
-					<texture colordiffuse="FF555555">DefaultVideo.png</texture>
+					<texture colordiffuse="FE555555">DefaultVideo.png</texture>
 				</control>
 				<control type="image">
 					<left>10</left>

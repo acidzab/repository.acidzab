@@ -104,7 +104,7 @@
 			<posy>1350</posy>
 			<width>150</width>
 			<height>150</height>
-			<texturefocus colordiffuse="FF04a7d2">icon_reset.png</texturefocus>
+			<texturefocus colordiffuse="FE04a7d2">icon_reset.png</texturefocus>
 			<texturenofocus>icon_reset.png</texturenofocus>
 		</control>
 		<control type="group">

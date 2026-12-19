@@ -34,7 +34,7 @@
 			<include>BackgroundDimensions</include>
 			<depth>DepthBackground</depth>
 			<aspectratio>scale</aspectratio>
-			<texture background="true" colordiffuse="FF909090">$INFO[Player.Art(thumb)]</texture>
+			<texture background="true" colordiffuse="FE909090">$INFO[Player.Art(thumb)]</texture>
 			<visible>Player.HasAudio + !Visualisation.Enabled</visible>
 			<include>VisibleFadeEffect</include>
 		</control>

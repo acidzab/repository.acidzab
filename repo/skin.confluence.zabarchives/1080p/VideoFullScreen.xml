@@ -452,7 +452,7 @@
 					<height>24</height>
 					<info>Player.Chapters</info>
 					<texturebg border="9,13,9,13" colordiffuse="00FFFFFF">OSDProgressBack.png</texturebg>
-					<righttexture border="3,8,3,5" colordiffuse="FFFFFFFF">OSDProgressNib.png</righttexture>
+					<righttexture border="3,8,3,5" colordiffuse="FEFFFFFF">OSDProgressNib.png</righttexture>
 				</control>
 				<control type="ranges" id="1">
 					<description>Cuts</description>
@@ -462,7 +462,7 @@
 					<height>24</height>
 					<info>Player.Cuts</info>
 					<texturebg border="9,13,9,13" colordiffuse="00FFFFFF">OSDProgressBack.png</texturebg>
-					<righttexture border="3,8,3,5" colordiffuse="FFFF0000">OSDProgressNib.png</righttexture>
+					<righttexture border="3,8,3,5" colordiffuse="FEFF0000">OSDProgressNib.png</righttexture>
 				</control>
 				<control type="ranges" id="1">
 					<description>Scene Markers</description>
@@ -472,7 +472,7 @@
 					<height>24</height>
 					<info>Player.SceneMarkers</info>
 					<texturebg border="9,13,9,13" colordiffuse="00FFFFFF">OSDProgressBack.png</texturebg>
-					<righttexture border="3,8,3,5" colordiffuse="FF0000FF">OSDProgressNib.png</righttexture>
+					<righttexture border="3,8,3,5" colordiffuse="FE0000FF">OSDProgressNib.png</righttexture>
 				</control>
 				<control type="ranges" id="1">
 					<description>Editlist</description>
@@ -482,9 +482,9 @@
 					<height>24</height>
 					<info>Player.Editlist</info>
 					<texturebg border="9,13,9,13" colordiffuse="00FFFFFF">OSDProgressBack.png</texturebg>
-					<lefttexture border="3,8,3,5" colordiffuse="FFFFFFFF">OSDProgressNib.png</lefttexture>
-					<midtexture colordiffuse="FFFF0000">colors/white.png</midtexture>
-					<righttexture border="3,8,3,5" colordiffuse="FFFFFFFF">OSDProgressNib.png</righttexture>
+					<lefttexture border="3,8,3,5" colordiffuse="FEFFFFFF">OSDProgressNib.png</lefttexture>
+					<midtexture colordiffuse="FEFF0000">colors/white.png</midtexture>
+					<righttexture border="3,8,3,5" colordiffuse="FEFFFFFF">OSDProgressNib.png</righttexture>
 				</control>
 			</control>
 		</control>
