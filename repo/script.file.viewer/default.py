@@ -122,11 +122,13 @@ def add_new_view_record(sqlite_db, directory, view_mode, sort_method, exsisting_
         db_scan.execute_on_db(sqlite_db, insert_query, insert_values)
 
 
-def remove_stale_view_records(sqlite_db, valid_paths, view_mode):
-    # tocca solo i record creati dall'addon (stessa skin/window/viewMode), non le viste impostate a mano
+def remove_stale_view_records(sqlite_db, valid_paths, view_mode, managed_prefixes):
+    # tocca solo i record creati dall'addon (stessa skin/window/viewMode, sotto i prefissi gestiti),
+    # non le viste impostate a mano né quelle dei nodi di libreria (musicdb://, library://...)
     select_query = "SELECT path FROM view WHERE skin = ? AND window = 10502 AND viewMode = ?"
     rows = db_scan.execute_on_db(sqlite_db, select_query, (confluence_skin_dir, view_mode))
-    stale_records = [(path, confluence_skin_dir, view_mode) for (path,) in rows if path not in valid_paths]
+    stale_records = [(path, confluence_skin_dir, view_mode) for (path,) in rows
+                     if path not in valid_paths and path.startswith(managed_prefixes)]
     if stale_records:
         delete_query = "DELETE FROM view WHERE path = ? AND skin = ? AND window = 10502 AND viewMode = ?"
         db_scan.execute_on_db(sqlite_db, delete_query, stale_records, True)
@@ -178,14 +180,25 @@ def update_texture_path(dir_path, img_vfs_url, texture_by_dir):
         db_scan.connect_and_execute_to_local_db(db_scan.texture_db, update_query, (img_vfs_url, id_texture_path,))
 
 
-def clean_texture_path():
+def clean_texture_path(sources):
     query = "SELECT strPath FROM path"
     results = db_scan.connect_and_execute_to_local_db(db_scan.music_db, query)
-    valid_paths = set([strPath for (strPath,) in results if strPath is not None])
-    textures_paths_query = "SELECT url FROM path"
+    # valide anche le cartelle antenate (es. cartella comune di un album multi-disco, sottocartelle della sorgente)
+    valid_paths = set()
+    for (strPath,) in results:
+        if strPath is None:
+            continue
+        i = strPath.find('/')
+        while i != -1:
+            valid_paths.add(strPath[:i + 1])
+            i = strPath.find('/', i + 1)
+    textures_paths_query = "SELECT url FROM path WHERE type = 'thumb'"
     textures_results = db_scan.connect_and_execute_to_local_db(db_scan.texture_db, textures_paths_query)
     textures_paths = set([url for (url,) in textures_results if url is not None])
-    paths_to_remove = [(texture_path,) for texture_path in textures_paths if texture_path not in valid_paths]
+    # solo i path sotto le sorgenti: i record della libreria (musicdb://, library://...) non vanno toccati
+    sources_prefixes = tuple(sources)
+    paths_to_remove = [(texture_path,) for texture_path in textures_paths
+                       if texture_path.startswith(sources_prefixes) and texture_path not in valid_paths]
     if paths_to_remove:
         delete_query = "DELETE FROM path WHERE url=? and type='thumb'"
         db_scan.connect_and_execute_to_local_db(db_scan.texture_db, delete_query, paths_to_remove, True)
@@ -205,7 +218,7 @@ def convert_to_thumb_view(paths_to_convert, use_webdav, id_albums, exec_mode, so
                     progress.update(message=directory, percent=int(percentuale))
                 # solo in init paths_to_convert contiene tutte le cartelle: in scan cancellerebbe quelle non rescansionate
                 if exec_mode == 'init':
-                    remove_stale_view_records(sqlite_db, set(paths_to_convert), 66036)
+                    remove_stale_view_records(sqlite_db, set(paths_to_convert), 66036, tuple(sources))
         finally:
             progress.close()
         progress.create(addon_name, message='Precarico le miniature sui file')
@@ -213,7 +226,7 @@ def convert_to_thumb_view(paths_to_convert, use_webdav, id_albums, exec_mode, so
             paths_by_id_album = get_album_paths_by_id(id_albums, exec_mode == 'init')
             paths_to_cache = get_thumbs_to_cache(id_albums, exec_mode, paths_by_id_album, use_webdav, sources)
             cache_thumbs(paths_to_cache, progress, texture_by_dir)
-            clean_texture_path()
+            clean_texture_path(sources)
         finally:
             progress.close()
 
@@ -410,7 +423,7 @@ def convert_playlists_to_info_media_view():
                 add_new_view_record(sqlite_db, playlist_path, 66042, 22, exsisting_playlists, confluence_skin_dir)
                 percentuale = (step / len(playlists)) * 100
                 progress.update(message=playlist, percent=int(percentuale))
-            remove_stale_view_records(sqlite_db, set(playlists_paths), 66042)
+            remove_stale_view_records(sqlite_db, set(playlists_paths), 66042, ('special://profile/playlists/music/',))
     finally:
         progress.close()
 
