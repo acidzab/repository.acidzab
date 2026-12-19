@@ -335,6 +335,37 @@
 				<aspectratio align="center" aligny="center">keep</aspectratio>
 				<texture colordiffuse="button_focus" fallback="flags/audiochannel/fallback.png">$INFO[$PARAM[channels],flags/audiochannel/,.png]</texture>
 			</control>
+			<!-- kHz e kbps: riquadro come i flag di codec e canali (button disabilitato = solo cornice + testo, larghezza automatica) -->
+			<control type="button">
+				<description>Sample Rate Flag</description>
+				<visible>$PARAM[visible] + !String.IsEmpty($PARAM[samplerate])</visible>
+				<enable>false</enable>
+				<width>auto</width>
+				<height>$PARAM[height]</height>
+				<font>$PARAM[font]</font>
+				<label>$INFO[$PARAM[samplerate],,kHz]</label>
+				<textoffsetx>10</textoffsetx>
+				<aligny>center</aligny>
+				<textcolor>button_focus</textcolor>
+				<disabledcolor>button_focus</disabledcolor>
+				<texturefocus colordiffuse="button_focus" border="4">flags/frame.png</texturefocus>
+				<texturenofocus colordiffuse="button_focus" border="4">flags/frame.png</texturenofocus>
+			</control>
+			<control type="button">
+				<description>Bit Rate Flag</description>
+				<visible>$PARAM[visible] + !String.IsEmpty($PARAM[bitrate])</visible>
+				<enable>false</enable>
+				<width>auto</width>
+				<height>$PARAM[height]</height>
+				<font>$PARAM[font]</font>
+				<label>$INFO[$PARAM[bitrate],,kbps]</label>
+				<textoffsetx>10</textoffsetx>
+				<aligny>center</aligny>
+				<textcolor>button_focus</textcolor>
+				<disabledcolor>button_focus</disabledcolor>
+				<texturefocus colordiffuse="button_focus" border="4">flags/frame.png</texturefocus>
+				<texturenofocus colordiffuse="button_focus" border="4">flags/frame.png</texturenofocus>
+			</control>
 			<control type="label">
 				<visible>$PARAM[visible]</visible>
 				<width>auto</width>
@@ -525,19 +556,27 @@
 					<aspectratio align="right" aligny="center">keep</aspectratio>
 					<texture colordiffuse="button_focus">lists/duration.png</texture>
 				</control>
-				<control type="label">
+				<!-- durata totale album: stesso riquadro di kHz/kbps in AudioTechFlags -->
+				<control type="button">
 					<visible>!String.IsEmpty(ListItem.Duration) + Container.Content(albums) + ![Window.IsVisible(songinformation) | Window.IsVisible(musicinformation)]</visible>
-					<left>-12</left>
+					<enable>false</enable>
 					<width>auto</width>
 					<height>32</height>
-					<aligny>center</aligny>
 					<font>font_flag</font>
 					<label>$INFO[ListItem.Duration]</label>
+					<textoffsetx>10</textoffsetx>
+					<aligny>center</aligny>
+					<textcolor>button_focus</textcolor>
+					<disabledcolor>button_focus</disabledcolor>
+					<texturefocus colordiffuse="button_focus" border="4">flags/frame.png</texturefocus>
+					<texturenofocus colordiffuse="button_focus" border="4">flags/frame.png</texturenofocus>
 				</control>
 				<include content="AudioTechFlags">
 					<param name="visible" value="!String.IsEmpty(ListItem.FileExtension)"/>
 					<param name="codec" value="ListItem.FileExtension"/>
 					<param name="channels" value="ListItem.MusicChannels"/>
+					<param name="samplerate" value="ListItem.Samplerate"/>
+					<param name="bitrate" value="ListItem.BitRate"/>
 					<param name="label" value="$VAR[MusicListFlagPropVar]"/>
 				</include>
 			</control>

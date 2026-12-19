@@ -147,6 +147,8 @@
 						<param name="font" value="font32"/>
 						<param name="codec" value="MusicPlayer.Codec"/>
 						<param name="channels" value="MusicPlayer.Channels"/>
+						<param name="samplerate" value="MusicPlayer.SampleRate"/>
+						<param name="bitrate" value="MusicPlayer.BitRate"/>
 						<param name="label" value="$VAR[MusicPlayerFlagPropVar]"/>
 					</include>
 				</control>
