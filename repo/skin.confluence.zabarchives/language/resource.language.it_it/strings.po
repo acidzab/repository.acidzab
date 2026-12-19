@@ -202,6 +202,10 @@ msgctxt "#31046"
 msgid "SEEKING"
 msgstr "RICERCA"
 
+msgctxt "#31047"
+msgid "Extended thumbnails"
+msgstr "Miniature estese"
+
 msgctxt "#31048"
 msgid "Visualisation presets"
 msgstr "Preimpostazioni visualizzazione"
