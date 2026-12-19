@@ -26,8 +26,8 @@ sync_finished_method = 'Other.OnCentralSyncFinished'
 # Kodi non manda keepalive: dopo ping_after secondi di silenzio mando un ping (tiene viva
 # anche la connessione verso proxy come Cloudflare, che chiudono dopo 100s di inattività),
 # se non arriva nulla entro dead_after la connessione è considerata morta (es. half-open)
-ping_after = 30
-dead_after = 60
+ping_after = 60
+dead_after = 90
 ping_payload = json.dumps({"jsonrpc": "2.0", "method": "JSONRPC.Ping", "id": "scan.checker"})
 
 # Property sulla Home window (condivisa tra tutti gli interpreti Python di Kodi)
