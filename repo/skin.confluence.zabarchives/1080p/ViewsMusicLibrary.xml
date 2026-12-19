@@ -182,6 +182,66 @@
 					<font>font12_title</font>
 					<textcolor>white</textcolor>
 					<shadowcolor>black</shadowcolor>
+					<visible>![Control.IsVisible(506) + !ListItem.IsFolder + !String.IsEmpty(ListItem.FileExtension)]</visible>
+				</control>
+				<!-- brano: testo piu' corto per far posto ai dati tecnici sotto -->
+				<control type="label">
+					<left>15</left>
+					<top>510</top>
+					<width>435</width>
+					<height>250</height>
+					<label>$VAR[MusicInfoListViewPanel]</label>
+					<wrapmultiline>true</wrapmultiline>
+					<scroll>true</scroll>
+					<align>left</align>
+					<font>font12_title</font>
+					<textcolor>white</textcolor>
+					<shadowcolor>black</shadowcolor>
+					<visible>Control.IsVisible(506) + !ListItem.IsFolder + !String.IsEmpty(ListItem.FileExtension)</visible>
+				</control>
+				<control type="grouplist">
+					<left>15</left>
+					<top>775</top>
+					<width>525</width>
+					<height>39</height>
+					<itemgap>5</itemgap>
+					<orientation>horizontal</orientation>
+					<visible>Control.IsVisible(506) + !ListItem.IsFolder + !String.IsEmpty(ListItem.FileExtension)</visible>
+					<control type="image">
+						<description>Audio Codec Image</description>
+						<width>81</width>
+						<height>39</height>
+						<aspectratio>keep</aspectratio>
+						<texture fallback="flagging/audio/fallback.png">$INFO[ListItem.FileExtension,flagging/audio/,.png]</texture>
+					</control>
+					<control type="image">
+						<description>Audio Channels Image</description>
+						<width>81</width>
+						<height>39</height>
+						<aspectratio>keep</aspectratio>
+						<texture fallback="flagging/audio/channel_fallback.png">$INFO[ListItem.MusicChannels,flagging/audio/,.png]</texture>
+						<visible>!String.IsEmpty(ListItem.MusicChannels)</visible>
+					</control>
+					<include content="MediaFlag">
+						<param name="flag_id" value="1"/>
+						<param name="flag_visible" value="!String.IsEmpty(ListItem.SampleRate)"/>
+						<param name="flag_label" value="$INFO[ListItem.SampleRate,,kHz]"/>
+					</include>
+					<include content="MediaFlag">
+						<param name="flag_id" value="1"/>
+						<param name="flag_visible" value="!String.IsEmpty(ListItem.BitRate)"/>
+						<param name="flag_label" value="$INFO[ListItem.BitRate,,kbps]"/>
+					</include>
+					<include content="MediaFlag">
+						<param name="flag_id" value="1"/>
+						<param name="flag_visible" value="!String.IsEmpty(ListItem.MusicBitsPerSample)"/>
+						<param name="flag_label" value="$INFO[ListItem.MusicBitsPerSample,,bit]"/>
+					</include>
+					<include content="MediaFlag">
+						<param name="flag_id" value="1"/>
+						<param name="flag_visible" value="!String.IsEmpty(ListItem.BPM)"/>
+						<param name="flag_label" value="$INFO[ListItem.BPM,,bpm]"/>
+					</include>
 				</control>
 			</control>
 		</definition>

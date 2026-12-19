@@ -46,6 +46,8 @@
 			<include>backgroundfade</include>
 			<fadetime>FanartCrossfadeTime</fadetime>
 			<visible>!Skin.HasSetting(HideBackGroundFanart) + !String.IsEmpty(ListItem.Property(Fanart_Image))</visible>
+			<!-- in riproduzione audio resta la copertina del brano, come su estuary -->
+			<visible>!Player.HasAudio</visible>
 			<include>Window_OpenClose_Animation</include>
 			<visible>![Player.HasVideo + !Skin.HasSetting(ShowBackgroundVideo)] | [Player.HasVideo + Window.IsActive(movieinformation)]</visible>
 		</control>

@@ -680,6 +680,30 @@ msgctxt "#31964"
 msgid "Profile avatar"
 msgstr "Avatar del profilo"
 
+#. Home music widget
+#: /1080p/IncludesHomeRecentlyAdded.xml
+msgctxt "#31965"
+msgid "Most played albums"
+msgstr "Album più ascoltati"
+
+#. Home music widget
+#: /1080p/IncludesHomeRecentlyAdded.xml
+msgctxt "#31966"
+msgid "Unplayed albums"
+msgstr "Album mai ascoltati"
+
+#. Home music widget
+#: /1080p/IncludesHomeRecentlyAdded.xml
+msgctxt "#31967"
+msgid "Random albums"
+msgstr "Album casuali"
+
+#. Home music widget
+#: /1080p/IncludesHomeRecentlyAdded.xml
+msgctxt "#31968"
+msgid "Random artists"
+msgstr "Artisti casuali"
+
 #~ msgctxt "#31006"
 #~ msgid "View options"
 #~ msgstr "Opzioni vista"

@@ -770,3 +770,27 @@ msgstr ""
 msgctxt "#31964"
 msgid "Profile avatar"
 msgstr ""
+
+#. Home music widget
+#: /1080p/IncludesHomeRecentlyAdded.xml
+msgctxt "#31965"
+msgid "Most played albums"
+msgstr ""
+
+#. Home music widget
+#: /1080p/IncludesHomeRecentlyAdded.xml
+msgctxt "#31966"
+msgid "Unplayed albums"
+msgstr ""
+
+#. Home music widget
+#: /1080p/IncludesHomeRecentlyAdded.xml
+msgctxt "#31967"
+msgid "Random albums"
+msgstr ""
+
+#. Home music widget
+#: /1080p/IncludesHomeRecentlyAdded.xml
+msgctxt "#31968"
+msgid "Random artists"
+msgstr ""
