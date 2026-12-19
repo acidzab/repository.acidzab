@@ -64,9 +64,9 @@
 	<default type="progress">
 		<left>150</left>
 		<top>488</top>
-		<texturebg border="9,13,9,13">OSDProgressBack.png</texturebg>
+		<texturebg border="9,13,9,13" colordiffuse="FEFFFFFF">OSDProgressBack.png</texturebg>
 		<lefttexture />
-		<midtexture border="9,13,9,13">OSDProgressMid.png</midtexture>
+		<midtexture border="9,13,9,13" colordiffuse="FEFFFFFF">OSDProgressMid.png</midtexture>
 		<righttexture />
 		<overlaytexture />
 	</default>
@@ -185,14 +185,14 @@
 		<height>53</height>
 		<textoffsetx>11</textoffsetx>
 		<aligny>center</aligny>
-		<texturefocus border="5">button-focus.png</texturefocus>
-		<texturenofocus border="5">button-nofocus.png</texturenofocus>
+		<texturefocus border="5" colordiffuse="FEFFFFFF">button-focus.png</texturefocus>
+		<texturenofocus border="5" colordiffuse="FEFFFFFF">button-nofocus.png</texturenofocus>
 		<sliderwidth>150</sliderwidth>
 		<sliderheight>20</sliderheight>
-		<texturesliderbar>osd_slider_bg.png</texturesliderbar>
+		<texturesliderbar colordiffuse="FEFFFFFF">osd_slider_bg.png</texturesliderbar>
 		<texturesliderbardisabled colordiffuse="black">osd_slider_bg.png</texturesliderbardisabled>
-		<textureslidernib>osd_slider_nibNF.png</textureslidernib>
-		<textureslidernibfocus>osd_slider_nib.png</textureslidernibfocus>
+		<textureslidernib colordiffuse="FEFFFFFF">osd_slider_nibNF.png</textureslidernib>
+		<textureslidernibfocus colordiffuse="FEFFFFFF">osd_slider_nib.png</textureslidernibfocus>
 		<font>font12</font>
 		<textcolor>white</textcolor>
 		<disabledcolor>grey3</disabledcolor>

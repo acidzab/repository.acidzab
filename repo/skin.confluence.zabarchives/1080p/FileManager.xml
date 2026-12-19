@@ -78,9 +78,9 @@
 				<top>165</top>
 				<width>38</width>
 				<height>735</height>
-				<texturesliderbackground border="0,28,0,28">ScrollBarV.png</texturesliderbackground>
-				<texturesliderbar border="0,28,0,28">ScrollBarV_bar.png</texturesliderbar>
-				<texturesliderbarfocus border="0,28,0,28">ScrollBarV_bar_focus.png</texturesliderbarfocus>
+				<texturesliderbackground border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV.png</texturesliderbackground>
+				<texturesliderbar border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar.png</texturesliderbar>
+				<texturesliderbarfocus border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar_focus.png</texturesliderbarfocus>
 				<textureslidernib />
 				<textureslidernibfocus />
 				<onleft>31</onleft>
@@ -252,9 +252,9 @@
 				<top>165</top>
 				<width>38</width>
 				<height>735</height>
-				<texturesliderbackground border="0,28,0,28">ScrollBarV.png</texturesliderbackground>
-				<texturesliderbar border="0,28,0,28">ScrollBarV_bar.png</texturesliderbar>
-				<texturesliderbarfocus border="0,28,0,28">ScrollBarV_bar_focus.png</texturesliderbarfocus>
+				<texturesliderbackground border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV.png</texturesliderbackground>
+				<texturesliderbar border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar.png</texturesliderbar>
+				<texturesliderbarfocus border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar_focus.png</texturesliderbarfocus>
 				<textureslidernib />
 				<textureslidernibfocus />
 				<onleft>21</onleft>

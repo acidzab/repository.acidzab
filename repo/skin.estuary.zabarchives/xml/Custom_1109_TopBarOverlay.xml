@@ -64,7 +64,7 @@
 				<height>16</height>
 				<info>Player.ProgressCache</info>
 				<texturebg border="3" colordiffuse="60FFFFFF">colors/white50.png</texturebg>
-				<midtexture>colors/white50.png</midtexture>
+				<midtexture colordiffuse="FEFFFFFF">colors/white50.png</midtexture>
 				<visible>!VideoPlayer.Content(LiveTV)</visible>
 			</control>
 			<control type="progress">
@@ -131,9 +131,9 @@
 				<width>100%</width>
 				<height>8</height>
 				<texturebg border="3" colordiffuse="00FFFFFF">colors/white50.png</texturebg>
-				<lefttexture>colors/white.png</lefttexture>
+				<lefttexture colordiffuse="FEFFFFFF">colors/white.png</lefttexture>
 				<midtexture colordiffuse="FEFF0000">colors/white.png</midtexture>
-				<righttexture>colors/white.png</righttexture>
+				<righttexture colordiffuse="FEFFFFFF">colors/white.png</righttexture>
 				<info>Player.Editlist</info>
 			</control>
 			<control type="ranges">
@@ -142,7 +142,7 @@
 				<width>100%</width>
 				<height>8</height>
 				<texturebg border="3" colordiffuse="00FFFFFF">colors/red50.png</texturebg>
-				<righttexture>colors/red.png</righttexture>
+				<righttexture colordiffuse="FEFFFFFF">colors/red.png</righttexture>
 				<info>Player.Cuts</info>
 			</control>
 			<control type="ranges">
@@ -151,7 +151,7 @@
 				<width>100%</width>
 				<height>4</height>
 				<texturebg border="3" colordiffuse="00FFFFFF">colors/white50.png</texturebg>
-				<righttexture>colors/white.png</righttexture>
+				<righttexture colordiffuse="FEFFFFFF">colors/white.png</righttexture>
 				<info>Player.SceneMarkers</info>
 			</control>
 			<control type="ranges">
@@ -160,7 +160,7 @@
 				<width>100%</width>
 				<height>4</height>
 				<texturebg border="3" colordiffuse="00FFFFFF">colors/white50.png</texturebg>
-				<righttexture>colors/white.png</righttexture>
+				<righttexture colordiffuse="FEFFFFFF">colors/white.png</righttexture>
 				<info>Player.Chapters</info>
 			</control>
 			<control type="ranges">
@@ -169,7 +169,7 @@
 				<width>100%</width>
 				<height>4</height>
 				<texturebg border="3" colordiffuse="00FFFFFF">colors/white50.png</texturebg>
-				<righttexture>colors/white.png</righttexture>
+				<righttexture colordiffuse="FEFFFFFF">colors/white.png</righttexture>
 				<info>Player.Bookmarks</info>
 			</control>
 		</control>

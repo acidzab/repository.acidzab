@@ -78,11 +78,11 @@
 				<top>180</top>
 				<width>38</width>
 				<height>570</height>
-				<texturesliderbackground border="0,28,0,28">ScrollBarV.png</texturesliderbackground>
-				<texturesliderbar border="0,28,0,28">ScrollBarV_bar.png</texturesliderbar>
-				<texturesliderbarfocus border="0,28,0,28">ScrollBarV_bar_focus.png</texturesliderbarfocus>
-				<textureslidernib>ScrollBarNib.png</textureslidernib>
-				<textureslidernibfocus>ScrollBarNib.png</textureslidernibfocus>
+				<texturesliderbackground border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV.png</texturesliderbackground>
+				<texturesliderbar border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar.png</texturesliderbar>
+				<texturesliderbarfocus border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar_focus.png</texturesliderbarfocus>
+				<textureslidernib colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernib>
+				<textureslidernibfocus colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernibfocus>
 				<onleft>5</onleft>
 				<onright>5</onright>
 				<showonepage>false</showonepage>
@@ -128,8 +128,8 @@
 			<control type="sliderex" id="13">
 				<description>Default Slider</description>
 				<height>60</height>
-				<texturenofocus border="5">button-nofocus.png</texturenofocus>
-				<texturefocus border="5">button-focus2.png</texturefocus>
+				<texturenofocus border="5" colordiffuse="FEFFFFFF">button-nofocus.png</texturenofocus>
+				<texturefocus border="5" colordiffuse="FEFFFFFF">button-focus2.png</texturefocus>
 				<font>font13</font>
 				<textcolor>grey2</textcolor>
 				<focusedcolor>white</focusedcolor>

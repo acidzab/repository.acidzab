@@ -44,9 +44,9 @@
 			<top>53</top>
 			<width>630</width>
 			<height>30</height>
-			<texturesliderbar>osd_slider_bg_2.png</texturesliderbar>
-			<textureslidernib>osd_slider_nibNF.png</textureslidernib>
-			<textureslidernibfocus>osd_slider_nib.png</textureslidernibfocus>
+			<texturesliderbar colordiffuse="FEFFFFFF">osd_slider_bg_2.png</texturesliderbar>
+			<textureslidernib colordiffuse="FEFFFFFF">osd_slider_nibNF.png</textureslidernib>
+			<textureslidernibfocus colordiffuse="FEFFFFFF">osd_slider_nib.png</textureslidernibfocus>
 			<onup>11</onup>
 			<ondown>11</ondown>
 			<onleft>11</onleft>

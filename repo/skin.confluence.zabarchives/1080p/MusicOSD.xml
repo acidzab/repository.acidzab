@@ -35,9 +35,9 @@
 			<onup>702</onup>
 			<ondown>26</ondown>
 			<action>seek</action>
-			<texturesliderbar>seekslider2.png</texturesliderbar>
-			<textureslidernib>osd_slider_nibNF.png</textureslidernib>
-			<textureslidernibfocus>osd_slider_nib.png</textureslidernibfocus>
+			<texturesliderbar colordiffuse="FEFFFFFF">seekslider2.png</texturesliderbar>
+			<textureslidernib colordiffuse="FEFFFFFF">osd_slider_nibNF.png</textureslidernib>
+			<textureslidernibfocus colordiffuse="FEFFFFFF">osd_slider_nib.png</textureslidernibfocus>
 			<animation effect="fade" time="150">VisibleChange</animation>
 			<visible>![Window.IsVisible(AddonSettings) | Window.IsVisible(SelectDialog) | Window.IsVisible(VisualisationPresetList) | Window.IsVisible(PVROSDChannels) | Window.IsVisible(PVRChannelGuide) | Window.IsVisible(PVRRadioRDSInfo) | Window.IsVisible(Addon)]</visible>
 		</control>

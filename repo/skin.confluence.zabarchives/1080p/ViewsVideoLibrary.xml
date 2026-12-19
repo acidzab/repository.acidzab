@@ -106,11 +106,11 @@
 				<top>0</top>
 				<width>1320</width>
 				<height>38</height>
-				<texturesliderbackground border="28,0,28,0">ScrollBarH.png</texturesliderbackground>
-				<texturesliderbar border="28,0,28,0">ScrollBarH_bar.png</texturesliderbar>
-				<texturesliderbarfocus border="28,0,28,0">ScrollBarH_bar_focus.png</texturesliderbarfocus>
-				<textureslidernib>ScrollBarNib.png</textureslidernib>
-				<textureslidernibfocus>ScrollBarNib.png</textureslidernibfocus>
+				<texturesliderbackground border="28,0,28,0" colordiffuse="FEFFFFFF">ScrollBarH.png</texturesliderbackground>
+				<texturesliderbar border="28,0,28,0" colordiffuse="FEFFFFFF">ScrollBarH_bar.png</texturesliderbar>
+				<texturesliderbarfocus border="28,0,28,0" colordiffuse="FEFFFFFF">ScrollBarH_bar_focus.png</texturesliderbarfocus>
+				<textureslidernib colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernib>
+				<textureslidernibfocus colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernibfocus>
 				<onup>501</onup>
 				<ondown>9000</ondown>
 				<showonepage>false</showonepage>
@@ -462,11 +462,11 @@
 				<top>278</top>
 				<width>990</width>
 				<height>38</height>
-				<texturesliderbackground border="28,0,28,0">ScrollBarH.png</texturesliderbackground>
-				<texturesliderbar border="28,0,28,0">ScrollBarH_bar.png</texturesliderbar>
-				<texturesliderbarfocus border="28,0,28,0">ScrollBarH_bar_focus.png</texturesliderbarfocus>
-				<textureslidernib>ScrollBarNib.png</textureslidernib>
-				<textureslidernibfocus>ScrollBarNib.png</textureslidernibfocus>
+				<texturesliderbackground border="28,0,28,0" colordiffuse="FEFFFFFF">ScrollBarH.png</texturesliderbackground>
+				<texturesliderbar border="28,0,28,0" colordiffuse="FEFFFFFF">ScrollBarH_bar.png</texturesliderbar>
+				<texturesliderbarfocus border="28,0,28,0" colordiffuse="FEFFFFFF">ScrollBarH_bar_focus.png</texturesliderbarfocus>
+				<textureslidernib colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernib>
+				<textureslidernibfocus colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernibfocus>
 				<onup>508</onup>
 				<ondown>2</ondown>
 				<showonepage>false</showonepage>
@@ -972,11 +972,11 @@
 				<top>368</top>
 				<width>38</width>
 				<height>600</height>
-				<texturesliderbackground border="0,28,0,28">ScrollBarV.png</texturesliderbackground>
-				<texturesliderbar border="0,28,0,28">ScrollBarV_bar.png</texturesliderbar>
-				<texturesliderbarfocus border="0,28,0,28">ScrollBarV_bar_focus.png</texturesliderbarfocus>
-				<textureslidernib>ScrollBarNib.png</textureslidernib>
-				<textureslidernibfocus>ScrollBarNib.png</textureslidernibfocus>
+				<texturesliderbackground border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV.png</texturesliderbackground>
+				<texturesliderbar border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar.png</texturesliderbar>
+				<texturesliderbarfocus border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar_focus.png</texturesliderbarfocus>
+				<textureslidernib colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernib>
+				<textureslidernibfocus colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernibfocus>
 				<onleft>503</onleft>
 				<onright>2</onright>
 				<showonepage>false</showonepage>
@@ -1404,11 +1404,11 @@
 				<top>117</top>
 				<width>38</width>
 				<height>840</height>
-				<texturesliderbackground border="0,28,0,28">ScrollBarV.png</texturesliderbackground>
-				<texturesliderbar border="0,28,0,28">ScrollBarV_bar.png</texturesliderbar>
-				<texturesliderbarfocus border="0,28,0,28">ScrollBarV_bar_focus.png</texturesliderbarfocus>
-				<textureslidernib>ScrollBarNib.png</textureslidernib>
-				<textureslidernibfocus>ScrollBarNib.png</textureslidernibfocus>
+				<texturesliderbackground border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV.png</texturesliderbackground>
+				<texturesliderbar border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar.png</texturesliderbar>
+				<texturesliderbarfocus border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar_focus.png</texturesliderbarfocus>
+				<textureslidernib colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernib>
+				<textureslidernibfocus colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernibfocus>
 				<onleft>504</onleft>
 				<onright>2</onright>
 				<showonepage>false</showonepage>
@@ -1804,11 +1804,11 @@
 				<top>117</top>
 				<width>38</width>
 				<height>840</height>
-				<texturesliderbackground border="0,28,0,28">ScrollBarV.png</texturesliderbackground>
-				<texturesliderbar border="0,28,0,28">ScrollBarV_bar.png</texturesliderbar>
-				<texturesliderbarfocus border="0,28,0,28">ScrollBarV_bar_focus.png</texturesliderbarfocus>
-				<textureslidernib>ScrollBarNib.png</textureslidernib>
-				<textureslidernibfocus>ScrollBarNib.png</textureslidernibfocus>
+				<texturesliderbackground border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV.png</texturesliderbackground>
+				<texturesliderbar border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar.png</texturesliderbar>
+				<texturesliderbarfocus border="0,28,0,28" colordiffuse="FEFFFFFF">ScrollBarV_bar_focus.png</texturesliderbarfocus>
+				<textureslidernib colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernib>
+				<textureslidernibfocus colordiffuse="FEFFFFFF">ScrollBarNib.png</textureslidernibfocus>
 				<onleft>515</onleft>
 				<onright>2</onright>
 				<showonepage>false</showonepage>
