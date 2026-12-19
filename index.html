@@ -1,2 +1,38 @@
 <!DOCTYPE html>
-<a href="repository.acidzab-1.0.0.zip">repository.acidzab-1.0.0.zip</a>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AcidZab Repository</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  /* --w/--h: dimensioni a schermo del fanart (1350x618, rapporto 2.184) per allineare il bottone alla scritta */
+  body {
+    --w: 218.4vh; --h: 100vh;
+    background: #000 url("repo/repository.acidzab/fanart.jpg") center / cover no-repeat fixed;
+    font-family: system-ui, sans-serif;
+  }
+  /* piu' largo del fanart: cover lo adatta in larghezza */
+  @media (min-aspect-ratio: 2184/1000) { body { --w: 100vw; --h: 45.78vw; } }
+  /* schermi stretti: contain, altrimenti cover taglia la scritta ai lati */
+  @media (max-aspect-ratio: 4/3) { body { --w: 100vw; --h: 45.78vw; background-size: contain; } }
+  .download {
+    /* il peso visivo della scritta e' al 47.8% della larghezza e finisce al 75.4% dell'altezza: bottone 24px sotto */
+    position: fixed; left: 50%; top: 50%; white-space: nowrap;
+    transform: translate(calc(-50% - 0.022 * var(--w)), calc(0.254 * var(--h) + 24px));
+    padding: 14px 32px;
+    color: #4fd1c5; background: transparent; border: 2px solid #4fd1c5; border-radius: 6px;
+    text-decoration: none; font: 700 1.2rem ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace;
+  }
+  .download:hover, .download:focus-visible {
+    color: #e6e04f; border-color: #e6e04f; outline: none;
+  }
+  .kodi { display: none; }
+</style>
+</head>
+<body>
+<a class="download" href="repository.acidzab-1.0.0.zip">Download AcidZab Repository</a>
+<!-- Kodi (sorgente "Installa da file zip") legge solo i link il cui testo coincide col nome del file: non toglierlo -->
+<a class="kodi" href="repository.acidzab-1.0.0.zip">repository.acidzab-1.0.0.zip</a>
+</body>
+</html>
