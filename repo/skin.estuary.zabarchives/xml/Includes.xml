@@ -310,6 +310,8 @@
 		<param name="height">32</param>
 		<param name="logo_width">83</param>
 		<param name="font">font_flag</param>
+		<!-- larghezza minima dei riquadri kHz/kbps/bit: con logo_width sono larghi come i flag -->
+		<param name="box_min_width">0</param>
 		<definition>
 			<control type="image">
 				<description>Audio Icon</description>
@@ -335,16 +337,17 @@
 				<aspectratio align="center" aligny="center">keep</aspectratio>
 				<texture colordiffuse="button_focus" fallback="flags/audiochannel/fallback.png">$INFO[$PARAM[channels],flags/audiochannel/,.png]</texture>
 			</control>
-			<!-- kHz e kbps: riquadro come i flag di codec e canali (button disabilitato = solo cornice + testo, larghezza automatica) -->
+			<!-- kHz, kbps e bit: riquadro come i flag di codec e canali (button disabilitato = solo cornice + testo, larghezza automatica) -->
 			<control type="button">
 				<description>Sample Rate Flag</description>
 				<visible>$PARAM[visible] + !String.IsEmpty($PARAM[samplerate])</visible>
 				<enable>false</enable>
-				<width>auto</width>
+				<width min="$PARAM[box_min_width]">auto</width>
 				<height>$PARAM[height]</height>
 				<font>$PARAM[font]</font>
 				<label>$INFO[$PARAM[samplerate],,kHz]</label>
 				<textoffsetx>10</textoffsetx>
+				<align>center</align>
 				<aligny>center</aligny>
 				<textcolor>button_focus</textcolor>
 				<disabledcolor>button_focus</disabledcolor>
@@ -355,11 +358,28 @@
 				<description>Bit Rate Flag</description>
 				<visible>$PARAM[visible] + !String.IsEmpty($PARAM[bitrate])</visible>
 				<enable>false</enable>
-				<width>auto</width>
+				<width min="$PARAM[box_min_width]">auto</width>
 				<height>$PARAM[height]</height>
 				<font>$PARAM[font]</font>
 				<label>$INFO[$PARAM[bitrate],,kbps]</label>
 				<textoffsetx>10</textoffsetx>
+				<align>center</align>
+				<aligny>center</aligny>
+				<textcolor>button_focus</textcolor>
+				<disabledcolor>button_focus</disabledcolor>
+				<texturefocus colordiffuse="button_focus" border="4">flags/frame.png</texturefocus>
+				<texturenofocus colordiffuse="button_focus" border="4">flags/frame.png</texturenofocus>
+			</control>
+			<control type="button">
+				<description>Bits Per Sample Flag</description>
+				<visible>$PARAM[visible] + !String.IsEmpty($PARAM[bits])</visible>
+				<enable>false</enable>
+				<width min="$PARAM[box_min_width]">auto</width>
+				<height>$PARAM[height]</height>
+				<font>$PARAM[font]</font>
+				<label>$INFO[$PARAM[bits],,bit]</label>
+				<textoffsetx>10</textoffsetx>
+				<align>center</align>
 				<aligny>center</aligny>
 				<textcolor>button_focus</textcolor>
 				<disabledcolor>button_focus</disabledcolor>
@@ -577,6 +597,7 @@
 					<param name="channels" value="ListItem.MusicChannels"/>
 					<param name="samplerate" value="ListItem.Samplerate"/>
 					<param name="bitrate" value="ListItem.BitRate"/>
+					<param name="bits" value="ListItem.MusicBitsPerSample"/>
 					<param name="label" value="$VAR[MusicListFlagPropVar]"/>
 				</include>
 			</control>

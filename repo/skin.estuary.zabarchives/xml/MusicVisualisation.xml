@@ -144,11 +144,13 @@
 					<include content="AudioTechFlags">
 						<param name="height" value="32"/>
 						<param name="logo_width" value="83"/>
-						<param name="font" value="font32"/>
+						<param name="box_min_width" value="83"/>
+						<param name="font" value="font20_title"/>
 						<param name="codec" value="MusicPlayer.Codec"/>
 						<param name="channels" value="MusicPlayer.Channels"/>
 						<param name="samplerate" value="MusicPlayer.SampleRate"/>
 						<param name="bitrate" value="MusicPlayer.BitRate"/>
+						<param name="bits" value="MusicPlayer.BitsPerSample"/>
 						<param name="label" value="$VAR[MusicPlayerFlagPropVar]"/>
 					</include>
 				</control>

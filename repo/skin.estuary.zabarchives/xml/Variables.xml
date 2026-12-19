@@ -969,11 +969,11 @@
 		<value>$INFO[ListItem.FileExtension]$VAR[AudioChannelsVar, [COLOR border_alpha]&#8226;[/COLOR] ]$INFO[ListItem.Samplerate, [COLOR border_alpha]&#8226;[/COLOR] ,kHz]$INFO[ListItem.BitRate, [COLOR border_alpha]&#8226;[/COLOR] ,kbps]$VAR[MusicBitsPerSampleVar, [COLOR border_alpha]&#8226;[/COLOR] ,bit]$VAR[MusicBMPVar, [COLOR border_alpha]&#8226;[/COLOR] ,bmp]</value>
 	</variable>
 	<variable name="MusicPlayerFlagPropVar">
-		<value condition="RDS.HasRDS">RDS$VAR[MusicBitsPerSampleVar, [COLOR border_alpha]&#8226;[/COLOR] ,bit]$VAR[MusicBMPVar, [COLOR border_alpha]&#8226;[/COLOR] ,bmp]</value>
-		<value>$VAR[MusicBitsPerSampleVar,, bit]$VAR[MusicBMPVar, [COLOR border_alpha]&#8226;[/COLOR] ,bmp]</value>
+		<value condition="RDS.HasRDS">RDS$VAR[MusicBMPVar, [COLOR border_alpha]&#8226;[/COLOR] ,bmp]</value>
+		<value>$VAR[MusicBMPVar,,bmp]</value>
 	</variable>
 	<variable name="MusicListFlagPropVar">
-		<value>$VAR[MusicBitsPerSampleVar,,bit]$VAR[MusicBMPVar, [COLOR border_alpha]&#8226;[/COLOR] ,bmp]</value>
+		<value>$VAR[MusicBMPVar,,bmp]</value>
 	</variable>
 	<variable name="MusicBitsPerSampleVar">
 		<value condition="Window.IsActive(visualisation) + !String.IsEmpty(MusicPlayer.BitsPerSample)">$INFO[MusicPlayer.BitsPerSample]</value>
