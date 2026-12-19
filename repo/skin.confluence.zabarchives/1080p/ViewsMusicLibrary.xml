@@ -163,21 +163,13 @@
 					<bordertexture infill="false" border="8">ThumbShadow.png</bordertexture>
 					<bordersize>8</bordersize>
 				</control>
-				<control type="image">
+				<control type="textbox">
 					<left>15</left>
 					<top>473</top>
-					<width>252</width>
-					<height>30</height>
-					<texture fallback="ratings/0.png">$VAR[MusicInfoListViewtRating]</texture>
-				</control>
-				<control type="label">
-					<left>15</left>
-					<top>510</top>
 					<width>435</width>
-					<height>300</height>
+					<height>306</height>
 					<label>$VAR[MusicInfoListViewPanel]</label>
-					<wrapmultiline>true</wrapmultiline>
-					<scroll>true</scroll>
+					<autoscroll time="2000" delay="3000" repeat="5000">true</autoscroll>
 					<align>left</align>
 					<font>font12_title</font>
 					<textcolor>white</textcolor>
@@ -185,14 +177,14 @@
 					<visible>![Control.IsVisible(506) + !ListItem.IsFolder + !String.IsEmpty(ListItem.FileExtension)]</visible>
 				</control>
 				<!-- brano: testo piu' corto per far posto ai dati tecnici sotto -->
-				<control type="label">
+				<!-- textbox: mostra solo righe intere e scorre se il testo e' lungo (la label multiriga tagliava sui flag) -->
+				<control type="textbox">
 					<left>15</left>
-					<top>510</top>
+					<top>473</top>
 					<width>435</width>
-					<height>250</height>
+					<height>272</height>
 					<label>$VAR[MusicInfoListViewPanel]</label>
-					<wrapmultiline>true</wrapmultiline>
-					<scroll>true</scroll>
+					<autoscroll time="2000" delay="3000" repeat="5000">true</autoscroll>
 					<align>left</align>
 					<font>font12_title</font>
 					<textcolor>white</textcolor>
