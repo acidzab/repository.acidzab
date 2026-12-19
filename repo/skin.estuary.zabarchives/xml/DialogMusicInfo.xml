@@ -27,7 +27,7 @@
 					<top>25</top>
 					<width>570</width>
 					<height>570</height>
-					<aspectratio aligny="top">scale</aspectratio>
+					<aspectratio>keep</aspectratio>
 					<fadetime>300</fadetime>
 					<texture background="true">$VAR[MusicInfoThumbVar]</texture>
 				</control>
