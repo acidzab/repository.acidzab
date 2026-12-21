@@ -33,6 +33,10 @@ class CacheCleanerMonitor(xbmc.Monitor):
         self.cache_clean_finished = False
 
 
+# percorso delle copertine versionate (<host>/image/<image://... codificato>?v=<sha>|auth=basic)
+KODI_IMAGE_MARKER = '/image/image%3a'
+
+
 def log(msg):
     xbmc.log(str(msg), xbmc.LOGDEBUG)
 
@@ -64,9 +68,19 @@ def get_textures():
             "filter": {
                 "and": [
                     {
-                        "field": "url",
-                        "operator": "startswith",
-                        "value": "image://"
+                        "or": [
+                            {
+                                "field": "url",
+                                "operator": "startswith",
+                                "value": "image://"
+                            },
+                            # copertine versionate servite dal webserver del Kodi centrale
+                            {
+                                "field": "url",
+                                "operator": "contains",
+                                "value": KODI_IMAGE_MARKER
+                            }
+                        ]
                     },
                     {
                         "field": "url",
@@ -86,7 +100,11 @@ def get_textures():
     textures_res = json.loads(json_result).get('result').get('textures')
     textures_urls = []
     for texture in textures_res:
-        textures_urls.append(texture.get('url'))
+        url = texture.get('url')
+        # la cache tiene gli URL http com'erano, JSON-RPC dà i thumbnail incapsulati in image://<codificato>/
+        if not url.startswith('image://'):
+            url = f'image://{db_scan.kodi_url_encode(url)}/'
+        textures_urls.append(url)
     return textures_urls
 
 

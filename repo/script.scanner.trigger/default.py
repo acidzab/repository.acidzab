@@ -1,6 +1,5 @@
 import json
 from datetime import datetime, timedelta
-from urllib.parse import unquote
 
 import xbmc
 import xbmcaddon
@@ -377,27 +376,6 @@ def get_songs_by_albums(id_albums, call_central, db_params):
     return songs_by_id_album
 
 
-def to_local_art_url(art_url, db_params):
-    # senza art server il centrale espone path smb: sui client webdav vanno riscritti,
-    # anche dentro gli image://[tipo@]<path codificato>/[opzioni] (es. art embedded image://music@...)
-    smb_base = db_params.get('sambasource')
-    if not art_url or db_params.get('sourcetype') != 'webdav' or not smb_base:
-        return art_url
-
-    def smb_to_dav(path):
-        if not path.startswith(smb_base):
-            return path
-        return f"{db_params.get('webdavsource')}{db_scan.encode_string(path[len(smb_base):])}"
-
-    if not art_url.startswith('image://'):
-        return smb_to_dav(art_url)
-    # CImageFileURL::ToString: tipo speciale come username e path come hostname, entrambi con CURL::Encode
-    head, sep, tail = art_url[len('image://'):].partition('/')
-    kind, at, encoded_path = head.rpartition('@')
-    dav_path = smb_to_dav(unquote(encoded_path))
-    return f'image://{kind}{at}{db_scan.kodi_url_encode(dav_path)}{sep}{tail}'
-
-
 def get_artworks_by_key(id_albums, media_type, db_params, call_central):
     artworks_by_key = {}
     art_results = []
@@ -443,7 +421,8 @@ def get_artworks_by_key(id_albums, media_type, db_params, call_central):
                 art_info = artworks_by_key.get(key)
                 if not art_info:
                     art_info = {}
-                art_info[art_result.get('type')] = to_local_art_url(art_result.get('url'), db_params)
+                # URL uguali su tutti i client: copertine https versionate del Kodi centrale, artisti da sorgenti remote
+                art_info[art_result.get('type')] = art_result.get('url')
                 artworks_by_key[key] = art_info
     else:
         with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
@@ -593,7 +572,7 @@ def get_artists_data(id_artists_set, db_params, call_central):
                     'formed': artist.get('strFormed'),
                     'died': artist.get('strDied'),
                     'disbanded': artist.get('strDisbanded'),
-                    'art_url': to_local_art_url(artist.get('url'), db_params)
+                    'art_url': artist.get('url')
                 }
                 artist_discography = discography_by_artist.get(artist.get('idArtist'))
                 if artist_discography:
