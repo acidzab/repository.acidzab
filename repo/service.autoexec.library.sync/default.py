@@ -119,6 +119,32 @@ def sync_playlists_from_central(db_params):
             log(f'Playlist rimossa perché non più presente sul gateway: {local_playlist}')
 
 
+def get_incomplete_albums(db_params):
+    """MBID degli album presenti in locale con un numero di tracce diverso dal centrale: {mbid: (locali, centrali)}"""
+    query = '''
+            SELECT album.strMusicBrainzAlbumID AS mbid, COUNT(*) AS tracks
+            FROM song
+                     JOIN album ON album.idAlbum = song.idAlbum
+            GROUP BY album.strMusicBrainzAlbumID'''
+    central_results = db_scan.execute_from_db_gateway(db_params, '/kodi-clients/albums-tracks-count', 'GET')
+    central_tracks = {row.get('mbid'): row.get('tracks') for row in central_results}
+    local_tracks = {row['mbid']: row['tracks'] for row in
+                    db_scan.connect_and_execute_to_local_db(db_scan.music_db, query)}
+    return {mbid: (local_tracks[mbid], tracks) for mbid, tracks in central_tracks.items()
+            if mbid and mbid in local_tracks and local_tracks[mbid] != tracks}
+
+
+def reset_paths_hash(paths, db_params):
+    # senza azzerare l'hash Kodi salta le cartelle i cui file non sono cambiati, anche se i tag non erano stati letti
+    if not paths or xbmc.getCondVisibility('Library.IsScanningMusic'):
+        return
+    use_webdav = db_params.get('sourcetype') == 'webdav'
+    local_paths = [(db_scan.convert_from_smb_to_davs(path) if use_webdav else path,) for path in paths]
+    query = "UPDATE path SET strHash = '' WHERE INSTR(strPath, ?) = 1"
+    with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
+        db_scan.execute_on_db(sqlite_db, query, local_paths, True)
+
+
 def get_releases_to_align(db_params, sources, central_paths):
     central_albums = get_album_infos(True, db_params, sources, central_paths)
     local_albums = get_album_infos(False, db_params, sources, central_paths)
@@ -157,8 +183,18 @@ def get_releases_to_align(db_params, sources, central_paths):
         if paths_to_remove:
             albums_to_remove.append({'mbid': mbid, 'path': list(paths_to_remove)})
 
+    # Path degli album incompleti: stesso album su entrambe le istanze ma numero di tracce diverso
+    incomplete_paths = set()
+    for mbid, (local_tracks, central_tracks) in get_incomplete_albums(db_params).items():
+        album_paths = central_dict.get(mbid, set())
+        incomplete_paths.update(album_paths)
+        xbmc.log(f'Album incompleto {mbid}: {local_tracks} tracce su {central_tracks} in '
+                 f'{sorted(album_paths) or "cartella condivisa con altri album, da riscansionare a mano"}', xbmc.LOGINFO)
+    reset_paths_hash(incomplete_paths, db_params)
+
     # Raccogli tutti i paths da scansionare
     paths_to_scan = [p for album in albums_to_add + albums_to_remove for p in album.get('path')]
+    paths_to_scan.extend(incomplete_paths)
 
     message = f'Mancano i seguenti album {albums_to_add}'
     log(message)

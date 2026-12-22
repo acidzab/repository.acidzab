@@ -31,13 +31,15 @@ music_library_paths = [
     'library://music/musicroles/',
     'library://music/musicvideos/',
     'library://music/top100/',
-    'musicdb://recentlyaddedalbums/',
-    'musicdb://recentlyplayedalbums/',
     'musicdb://albums/?boxset=true',
     'musicdb://years/',
     'musicdb://sources/',
     'special://musicplaylists/',
     'sources://music/',
+]
+extended_thumbs_paths = [
+    'musicdb://recentlyaddedalbums/',
+    'musicdb://recentlyplayedalbums/',
 ]
 
 
@@ -458,18 +460,23 @@ def get_top100_path(content):
     return f"musicdb://{content}/?xsp={db_scan.kodi_url_encode(json.dumps(xsp, separators=(',', ':')))}"
 
 
-def force_music_library_views():
+def force_music_library_views(sources):
     select_query = 'SELECT path FROM view WHERE window = 10502 AND skin = ?'
     # sui record esistenti cambio solo la vista: l'ordinamento scelto dall'utente resta
-    update_view_query = 'UPDATE view SET viewMode = 66036 WHERE window = 10502 AND skin = ? AND path = ?'
+    update_view_query = 'UPDATE view SET viewMode = ? WHERE window = 10502 AND skin = ? AND path = ?'
     update_sort_query = 'UPDATE view SET sortMethod = 42, sortOrder = 2 WHERE window = 10502 AND skin = ? AND path = ?'
     top100_paths = [get_top100_path('albums'), get_top100_path('songs')]
+    # (vista, sortMethod, sortOrder) per path; con sortMethod e sortOrder a 0 Kodi usa l'ordinamento predefinito del nodo
+    views = {path: (66036, 0, 0) for path in music_library_paths + top100_paths}  # 500 = miniature
+    views.update({path: (66037, 0, 0) for path in extended_thumbs_paths})  # 501 = miniature estese
+    # elenco artisti di ogni sorgente: 512 = info media artisti, ordinati per artista crescente
+    views.update({f"musicdb://sources/{source['sourceid']}/?sourceid={source['sourceid']}": (66048, 10, 1)
+                  for source in sources})
     with db_scan.open_local_db(db_scan.view_modes_db) as sqlite_db:
         existing_paths = {path for (path,) in db_scan.execute_on_db(sqlite_db, select_query, (confluence_skin_dir,))}
-        for path in music_library_paths + top100_paths:
-            # sortMethod e sortOrder a 0: Kodi usa l'ordinamento predefinito del nodo
-            add_new_view_record(sqlite_db, path, 66036, 0, existing_paths, confluence_skin_dir, 0)
-            db_scan.execute_on_db(sqlite_db, update_view_query, (confluence_skin_dir, path))
+        for path, (view_mode, sort_method, sort_order) in views.items():
+            add_new_view_record(sqlite_db, path, view_mode, sort_method, existing_paths, confluence_skin_dir, sort_order)
+            db_scan.execute_on_db(sqlite_db, update_view_query, (view_mode, confluence_skin_dir, path))
         for path in top100_paths:
             # 42 = numero di riproduzioni, 2 = decrescente
             db_scan.execute_on_db(sqlite_db, update_sort_query, (confluence_skin_dir, path))
@@ -498,7 +505,7 @@ def switch_to_thumb_view_for_files():
     paths_to_convert = get_paths_to_convert(albums_by_source)
     convert_to_thumb_view(paths_to_convert, use_webdav, id_albums, exec_mode, sources_paths, texture_by_dir)
     convert_playlists_to_info_media_view()
-    force_music_library_views()
+    force_music_library_views(sources)
     builtin_cmd = f'NotifyAll({addon_id}, OnViewSwitched)'
     xbmc.executebuiltin(builtin_cmd)
 
