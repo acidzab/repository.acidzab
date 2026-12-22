@@ -465,10 +465,12 @@ def force_music_library_views(sources):
     # sui record esistenti cambio solo la vista: l'ordinamento scelto dall'utente resta
     update_view_query = 'UPDATE view SET viewMode = ? WHERE window = 10502 AND skin = ? AND path = ?'
     update_sort_query = 'UPDATE view SET sortMethod = 42, sortOrder = 2 WHERE window = 10502 AND skin = ? AND path = ?'
-    top100_paths = [get_top100_path('albums'), get_top100_path('songs')]
+    top100_albums_path = get_top100_path('albums')
+    top100_songs_path = get_top100_path('songs')
     # (vista, sortMethod, sortOrder) per path; con sortMethod e sortOrder a 0 Kodi usa l'ordinamento predefinito del nodo
-    views = {path: (66036, 0, 0) for path in music_library_paths + top100_paths}  # 500 = miniature
-    views.update({path: (66037, 0, 0) for path in extended_thumbs_paths})  # 501 = miniature estese
+    views = {path: (66036, 0, 0) for path in music_library_paths}  # 500 = miniature
+    views.update({path: (66037, 0, 0) for path in extended_thumbs_paths + [top100_albums_path]})  # 501 = miniature estese
+    views[top100_songs_path] = (66042, 0, 0)  # 506 = info media
     # elenco artisti di ogni sorgente: 512 = info media artisti, ordinati per artista crescente
     views.update({f"musicdb://sources/{source['sourceid']}/?sourceid={source['sourceid']}": (66048, 10, 1)
                   for source in sources})
@@ -477,7 +479,7 @@ def force_music_library_views(sources):
         for path, (view_mode, sort_method, sort_order) in views.items():
             add_new_view_record(sqlite_db, path, view_mode, sort_method, existing_paths, confluence_skin_dir, sort_order)
             db_scan.execute_on_db(sqlite_db, update_view_query, (view_mode, confluence_skin_dir, path))
-        for path in top100_paths:
+        for path in (top100_albums_path, top100_songs_path):
             # 42 = numero di riproduzioni, 2 = decrescente
             db_scan.execute_on_db(sqlite_db, update_sort_query, (confluence_skin_dir, path))
 
