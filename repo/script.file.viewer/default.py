@@ -20,6 +20,25 @@ sqlite_params_limit = 999
 # Semaforo per non sovraccaricare Kodi con troppe richieste simultanee
 _texture_semaphore = threading.Semaphore(4)
 confluence_skin_dir = 'skin.confluence.zabarchives'
+# percorsi così come li salva Kodi sul db delle view mode: i nodi di tipo folder usano il path di destinazione
+music_library_paths = [
+    '/',  # menu principale della libreria musicale
+    'library://music/albumalfabetici/',
+    'plugin://plugin.audio.artistdisco/',
+    'library://music/etichette/',
+    'library://music/compilationalfabetiche/',
+    'library://music/genres/',
+    'library://music/musicroles/',
+    'library://music/musicvideos/',
+    'library://music/top100/',
+    'musicdb://recentlyaddedalbums/',
+    'musicdb://recentlyplayedalbums/',
+    'musicdb://albums/?boxset=true',
+    'musicdb://years/',
+    'musicdb://sources/',
+    'special://musicplaylists/',
+    'sources://music/',
+]
 
 
 def log(msg):
@@ -113,12 +132,12 @@ def get_scanned_albums_paths(id_albums, exec_mode):
     return album_paths
 
 
-def add_new_view_record(sqlite_db, directory, view_mode, sort_method, exsisting_paths, skin_dir):
+def add_new_view_record(sqlite_db, directory, view_mode, sort_method, exsisting_paths, skin_dir, sort_order=1):
     directory_to_add = directory not in exsisting_paths
     if directory_to_add:
         # inserisco il record sul db delle view mode
         insert_query = "INSERT INTO view (window, path, viewMode, sortMethod, sortOrder, sortAttributes, skin) VALUES (?,?,?,?,?,?,?)"
-        insert_values = (10502, directory, view_mode, sort_method, 1, 0, skin_dir,)
+        insert_values = (10502, directory, view_mode, sort_method, sort_order, 0, skin_dir,)
         db_scan.execute_on_db(sqlite_db, insert_query, insert_values)
 
 
@@ -428,6 +447,34 @@ def convert_playlists_to_info_media_view():
         progress.close()
 
 
+def get_top100_path(content):
+    # deve coincidere col path che Kodi genera dai nodi top100albums.xml e top100songs.xml (chiavi in ordine alfabetico)
+    xsp = {
+        'limit': 100,
+        'order': {'direction': 'descending', 'ignorefolders': 0, 'method': 'playcount'},
+        'rules': {'and': [{'field': 'playcount', 'operator': 'greaterthan', 'value': ['0']}]},
+        'type': content
+    }
+    return f"musicdb://{content}/?xsp={db_scan.kodi_url_encode(json.dumps(xsp, separators=(',', ':')))}"
+
+
+def force_music_library_views():
+    select_query = 'SELECT path FROM view WHERE window = 10502 AND skin = ?'
+    # sui record esistenti cambio solo la vista: l'ordinamento scelto dall'utente resta
+    update_view_query = 'UPDATE view SET viewMode = 66036 WHERE window = 10502 AND skin = ? AND path = ?'
+    update_sort_query = 'UPDATE view SET sortMethod = 42, sortOrder = 2 WHERE window = 10502 AND skin = ? AND path = ?'
+    top100_paths = [get_top100_path('albums'), get_top100_path('songs')]
+    with db_scan.open_local_db(db_scan.view_modes_db) as sqlite_db:
+        existing_paths = {path for (path,) in db_scan.execute_on_db(sqlite_db, select_query, (confluence_skin_dir,))}
+        for path in music_library_paths + top100_paths:
+            # sortMethod e sortOrder a 0: Kodi usa l'ordinamento predefinito del nodo
+            add_new_view_record(sqlite_db, path, 66036, 0, existing_paths, confluence_skin_dir, 0)
+            db_scan.execute_on_db(sqlite_db, update_view_query, (confluence_skin_dir, path))
+        for path in top100_paths:
+            # 42 = numero di riproduzioni, 2 = decrescente
+            db_scan.execute_on_db(sqlite_db, update_sort_query, (confluence_skin_dir, path))
+
+
 def switch_to_thumb_view_for_files():
     db_params = db_scan.get_db_params()
     paths_from_params = db_scan.get_paths_from_params()
@@ -451,6 +498,7 @@ def switch_to_thumb_view_for_files():
     paths_to_convert = get_paths_to_convert(albums_by_source)
     convert_to_thumb_view(paths_to_convert, use_webdav, id_albums, exec_mode, sources_paths, texture_by_dir)
     convert_playlists_to_info_media_view()
+    force_music_library_views()
     builtin_cmd = f'NotifyAll({addon_id}, OnViewSwitched)'
     xbmc.executebuiltin(builtin_cmd)
 
