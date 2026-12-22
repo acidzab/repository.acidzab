@@ -106,9 +106,13 @@ def get_textures():
     }
     json_result = xbmc.executeJSONRPC(json.dumps(json_get_texture_payload))
     textures_res = json.loads(json_result).get('result').get('textures')
-    textures_urls = []
+    # chiave come i thumbnail di JSON-RPC (image://<codificato>/), valore l'URL salvato in cache: gli URL http
+    # (copertine versionate del Kodi centrale, artisti remoti) in cache restano com'erano
+    textures_urls = {}
     for texture in textures_res:
-        textures_urls.append(texture.get('url'))
+        url = texture.get('url')
+        key = url if url.startswith('image://') else f'image://{db_scan.kodi_url_encode(url)}/'
+        textures_urls[key] = url
     return textures_urls
 
 
@@ -134,7 +138,7 @@ def get_textures_id(urls_to_query):
         json_result = xbmc.executeJSONRPC(json.dumps(base_payload))
         json_result = json.loads(json_result).get('result')
         if json_result:
-            textures_id = [texture.get('textureid') for texture in json_result.get('textures')]
+            textures_id.extend(texture.get('textureid') for texture in json_result.get('textures'))
     return textures_id
 
 
@@ -376,7 +380,7 @@ def refresh_textures(paths, exec_mode, paths_from_params):
                         if thumbnail and thumbnail not in textures_to_refresh:
                             textures_to_refresh.append(thumbnail)
             if textures_to_refresh:
-                textures_id = get_textures_id(textures_to_refresh)
+                textures_id = get_textures_id([textures.get(url, url) for url in textures_to_refresh])
                 if textures_id:
                     remove_textures(textures_id)
             percentuale = (step / total_types_to_process) * 100
