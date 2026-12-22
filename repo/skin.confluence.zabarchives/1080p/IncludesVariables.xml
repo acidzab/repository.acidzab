@@ -630,6 +630,7 @@
 		<value condition="String.StartsWith(ListItem.Duration,59:)">59 $LOCALIZE[12391]</value>
 	</variable>
 	<variable name="AddonLabel2">
+		<value condition="String.StartsWith(Container.FolderPath,addons://recently_updated)">$INFO[ListItem.AddonLastUpdated]</value>
 		<value condition="!String.IsEmpty(ListItem.Property(Addon.Status))">$INFO[ListItem.Property(Addon.Status)]</value>
 		<value condition="!String.IsEmpty(ListItem.AddonSize)">$INFO[ListItem.AddonSize]</value>
 	</variable>
