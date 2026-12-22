@@ -74,6 +74,12 @@ def get_label_filename(label):
     return sanitize(label, r"[^\w\s\-]").lower().replace(' ', '')
 
 
+# nomi label a cui può appartenere un file: quello esatto e quello senza cifre finali (foo2.jpg -> foo2, foo)
+def get_label_stems(file):
+    stem = file.split('.')[0]
+    return {stem, stem.rstrip(string.digits)}
+
+
 def remove_textures(id_textures):
     textures_requests = []
     for (id_rpc, id_texture) in enumerate(id_textures, 1):
@@ -130,7 +136,7 @@ def get_labels_to_process(id_albums):
             for chunk in chunks:
                 placeholders = ','.join(['?'] * len(chunk))
                 results.extend(db_scan.execute_on_db(sqlite_db, query % placeholders, chunk))
-    return [result['strLabel'] for result in results] if results else list()
+    return [result['strLabel'] for result in results if result['strLabel']]
 
 
 def cleanup_textures(textures, labels_to_remove):
@@ -158,7 +164,7 @@ def build_label_images_dict(textures, bypass_texture_filter):
         dir_path = f'{etichette_local_special + directory}/'
         files = xbmcvfs.listdir(dir_path)[1]
         for file in files:
-            if file.endswith('.jpg') or file.endswith('.png'):
+            if file.endswith(allowed_files):
                 file_path = os.path.join(dir_path, file)
                 result = get_kodi_image_path(file_path)
                 if bypass_texture_filter or result not in textures:
@@ -205,55 +211,33 @@ def get_label_paths_from_location(location):
     return labels
 
 
-def remove_labels(central_labels, use_webdav, local_labels, labels):
+def remove_labels(central_labels, use_webdav, local_labels, library_filenames):
     labels_removed = False
-    label_names_central = get_label_names(central_labels, use_webdav)
-    label_names_local = get_label_names(local_labels, use_webdav)
-    # qui raccolgo le label da ripristinare l'icon di default
-    labels_to_update = []
-    texture_to_cleanup = []
-    for label in label_names_local:
-        if not label.endswith('.xml'):
-            quoted_label = db_scan.encode_string(label) if use_webdav else label
-            if quoted_label not in label_names_central:
-                label_folder = get_label_folder_name(label)
-                special_path = f'{etichette_local_special}{label_folder}/{quoted_label}'
-                texture_to_cleanup.append(special_path)
-                file_stem = quoted_label.split('.')[0]
-                label_node_file_name = f'{file_stem}.xml'
-                labels_to_update.append(f'{etichette_local_special}{label_folder}/{label_node_file_name}')
-
-    library_labels = tuple()
-    for label in labels:
-        library_labels += (
-            f'{db_scan.encode_string(get_label_filename(label)) if use_webdav else get_label_filename(label)}',)
-    labels_to_remove = [label for label in label_names_local if
-                        not label.startswith(library_labels) and label != 'index.xml']
+    central_logos = {unquote(file) if use_webdav else file for files in central_labels.values() for file in files
+                     if file.endswith(allowed_files)}
     paths_to_remove = []
-    log(f'Label da rimuovere {labels_to_remove}')
-    label_files_to_remove = []
-    for label_to_remove in labels_to_remove:
-        for label_folder in local_labels.keys():
-            files = local_labels.get(label_folder)
-            label_files_to_remove.extend(
-                [{'filename': file, 'folder': label_folder} for file in files if file.startswith(label_to_remove)])
-
-    for label in label_files_to_remove:
-        path_to_remove = os.path.join(etichette_local, label.get('folder'), label.get('filename'))
-        paths_to_remove.append(path_to_remove)
+    texture_to_cleanup = []
+    for folder, files in local_labels.items():
+        for file in files:
+            is_logo = file.endswith(allowed_files)
+            if is_logo:
+                # nessun logo sul centrale -> share non raggiungibile, non lo considero come una rimozione
+                to_remove = (library_filenames.isdisjoint(get_label_stems(file))
+                             or (central_logos and file not in central_logos))
+            else:
+                to_remove = (file.endswith('.xml') and file != 'index.xml'
+                             and file.split('.')[0] not in library_filenames)
+            if to_remove:
+                paths_to_remove.append(os.path.join(etichette_local, folder, file))
+                if is_logo:
+                    texture_to_cleanup.append(f'{etichette_local_special}{folder}/{file}')
 
     log(f'Label path da rimuovere {paths_to_remove}')
     log(f'Texture da rimuovere {texture_to_cleanup}')
-    log(f'Label da aggiornare con l\'icona di default {labels_to_update}')
-
-    # Aggiorno con l'icona di default
-    if labels_to_update:
-        for label in labels_to_update:
-            set_default_icon(label)
 
     # la pulizia delle texture va effettuata prima della cancellazione effettiva sennò perdo i riferimenti
-    textures = get_textures()
-    cleanup_textures(textures, texture_to_cleanup)
+    if texture_to_cleanup:
+        cleanup_textures(get_textures(), texture_to_cleanup)
 
     progress = xbmcgui.DialogProgressBG()
     progress.create(addon_name, "Rimuovo le case discografiche")
@@ -270,16 +254,6 @@ def remove_labels(central_labels, use_webdav, local_labels, labels):
     finally:
         progress.close()
     return labels_removed
-
-
-def get_label_names(labels_dict, use_webdav):
-    label_names = []
-    for alpha_label in labels_dict.keys():
-        for file in labels_dict.get(alpha_label):
-            file_name = get_label_name(file)
-            if file_name not in label_names:
-                label_names.append(db_scan.encode_string(file_name) if use_webdav else file_name)
-    return label_names
 
 
 def get_label_name(file_path):
@@ -337,7 +311,7 @@ def get_labels():
     albums_label = []
     albums = json_response.get('result').get('albums')
     for album in albums:
-        if album.get('albumlabel') not in albums_label:
+        if album.get('albumlabel') and album.get('albumlabel') not in albums_label:
             albums_label.append(album.get('albumlabel'))
     return sorted(albums_label)
 
@@ -408,9 +382,20 @@ def set_icon(label_to_update, icon_to_set):
         label_etree.write(label_to_update, encoding='UTF-8')
 
 
-def set_default_icon(label_to_update):
-    translated_path = xbmcvfs.translatePath(label_to_update)
-    set_icon(translated_path, kodi_label_default_icon)
+# allinea l'icona di ogni nodo al logo presente in locale, o a quella di default se manca
+def align_icons():
+    for folder, files in get_label_paths_from_location(etichette_local).items():
+        stems = {file.split('.')[0] for file in files if file.endswith('.xml')}
+        logos = sorted(file for file in files if file.endswith(allowed_files))
+        for file in files:
+            if file.endswith('.xml') and file != 'index.xml':
+                stem = file.split('.')[0]
+                exact = [logo for logo in logos if logo.split('.')[0] == stem]
+                # logo con cifre finali: valido solo se unico e se non appartiene a un'altra label
+                similar = [logo for logo in logos if stem in get_label_stems(logo) and logo.split('.')[0] not in stems]
+                logo = exact[0] if exact else similar[0] if len(similar) == 1 else None
+                icon = f'{etichette_local_special}{folder}/{logo}' if logo else kodi_label_default_icon
+                set_icon(os.path.join(etichette_local, folder, file), icon)
 
 
 def get_potential_filenames_from_labels_to_process(labels_to_process):
@@ -432,7 +417,6 @@ def update_labels(central_labels_dir, albums_to_check, labels_to_check, use_webd
     try:
         labels_to_update = {}
         textures_to_refresh = []
-        special_texture_by_label = {}
         log(f'Label da controllare {labels_to_check}')
         label_dirs = get_labels_dirs(albums_to_check, labels_to_check)
         potential_filenames = get_potential_filenames_from_labels_to_process(labels_to_check)
@@ -443,7 +427,7 @@ def update_labels(central_labels_dir, albums_to_check, labels_to_check, use_webd
 
         for directory in sorted(labels_to_process_by_initial_letter.keys()):
             central_directory = db_scan.encode_string(directory) if use_webdav else directory
-            central_files = central_labels_dir.get(central_directory)
+            central_files = central_labels_dir.get(central_directory, [])
             total_label_to_process = len(central_files)
 
             for (step, file) in enumerate(central_files, 1):
@@ -451,28 +435,19 @@ def update_labels(central_labels_dir, albums_to_check, labels_to_check, use_webd
                 directory = unquote(directory) if use_webdav else directory
                 file = unquote(file) if use_webdav else file
                 local_file_path = os.path.join(etichette_local, directory, file)
-                for potential_filename in potential_filenames:
-                    if potential_filename in file:
-                        labels_to_update[central_file_path] = local_file_path
-                        special_path = f'{etichette_local_special}{directory}/{file}'
-                        file_stem = file.split('.')[0]
-                        label_node_file_name = f'{file_stem}.xml'
-                        special_texture_by_label[label_node_file_name] = special_path
-                        textures_to_refresh.append(special_path)
-                        break
+                if file.endswith(allowed_files) and not get_label_stems(file).isdisjoint(potential_filenames):
+                    labels_to_update[central_file_path] = local_file_path
+                    textures_to_refresh.append(f'{etichette_local_special}{directory}/{file}')
                 percentuale = (step / total_label_to_process) * 100
                 progress.update(percent=int(percentuale), message=f'Label da aggiornare {file}')
 
         for directory in sorted_central_labels_dir:
-            local_files = local_labels.get(directory)
+            local_files = local_labels.get(directory, [])
             total_label_to_process = len(local_files)
             for (step, file) in enumerate(local_files, 1):
                 local_file_path = os.path.join(etichette_local, directory, file)
                 if file != 'index.xml' and file.endswith('.xml'):
                     update_label_order(local_file_path, labels_by_initial_letter)
-                    special_icon = special_texture_by_label.get(file)
-                    if special_icon:
-                        set_icon(local_file_path, special_icon)
                     percentuale = (step / total_label_to_process) * 100
                     progress.update(percent=int(percentuale), message=f'Aggiorno {file}')
 
@@ -540,7 +515,7 @@ def init_letter_folder_node(alphabetic_folder, default_icon, order):
         genre_file.write(index_xml)
 
 
-def generate_label_node(record_label, order, destination, label_folder_name, label_logo):
+def generate_label_node(record_label, order, destination):
     label_filename = get_label_filename(record_label)
     file_name = f'{label_filename}.xml'
     destination_path = os.path.join(destination, file_name)
@@ -557,8 +532,7 @@ def generate_label_node(record_label, order, destination, label_folder_name, lab
     value_tag = ET.SubElement(rule_tag, "value")
     value_tag.text = record_label
     icon_tag = ET.SubElement(node, "icon")
-    logo_file_name_path_special = f'special://masterprofile/library/music/etichette/{label_folder_name}/{label_logo}'
-    icon_tag.text = 'DefaultMusicAlbums.png' if not label_logo else logo_file_name_path_special
+    icon_tag.text = kodi_label_default_icon
     node_xml = minidom.parseString(ET.tostring(node, encoding='UTF-8')).toprettyxml()
     with xbmcvfs.File(destination_path, 'w') as genre_file:
         genre_file.write(node_xml)
@@ -594,6 +568,7 @@ def preload_labels_on_local_kodi():
     use_webdav = db_params.get('sourcetype') == 'webdav'
     central_labels = get_label_paths_from_location(central_etichette_path)
     labels = get_labels()
+    library_filenames = {get_label_filename(label) for label in labels}
     labels_by_initial_letter = get_labels_by_initial_letter(labels)
     # inizializzo etichette e il suo relativo nodo
     if not xbmcvfs.exists(etichette_local):
@@ -601,7 +576,8 @@ def preload_labels_on_local_kodi():
     local_index_node_path = os.path.join(etichette_local, 'index.xml')
     if not xbmcvfs.exists(local_index_node_path):
         init_node(etichette_local, main_node_icon, main_node_label, main_node_order)
-    sorted_central_labels = sorted(central_labels)
+    # anche le lettere senza loghi sul centrale devono avere la loro cartella
+    sorted_central_labels = sorted(central_labels.keys() | labels_by_initial_letter.keys())
 
     # scarica tutte le label disponibili dal percorso centrale
     for (order, directory) in enumerate(sorted_central_labels, 2):
@@ -626,7 +602,8 @@ def preload_labels_on_local_kodi():
             # in caso di libreria webDAV controllo che il file decodificato sia già presente
             local_label = unquote(label) if use_webdav else label
             destination_path = os.path.join(etichette_local, local_label)
-            if not xbmcvfs.exists(destination_path) and destination_path.endswith(allowed_files):
+            has_label = not library_filenames.isdisjoint(get_label_stems(os.path.basename(local_label)))
+            if has_label and not xbmcvfs.exists(destination_path) and destination_path.endswith(allowed_files):
                 if xbmcvfs.copy(labels_to_transfer.get(label), destination_path):
                     log(f'Copiato da {labels_to_transfer.get(label)} a {destination_path}')
                     percentuale = (step / total_label_to_process) * 100
@@ -648,23 +625,15 @@ def preload_labels_on_local_kodi():
     try:
         for (order, label) in enumerate(labels_to_generate, 1):
             folder_name = get_label_folder_name(label)
-            label_file_name = f'{get_label_filename(label)}'
-            label_logo = None
-            partial_filename_match_pattern = rf'^{re.escape(label_file_name)}(?![a-zA-Z])\d*\.'
-            filtered_content = list(filter(
-                lambda label_node: re.match(partial_filename_match_pattern, label_node) and not label_node.endswith(
-                    '.xml'),
-                local_labels.get(folder_name)))
-            if len(filtered_content) == 1:
-                label_logo = filtered_content[0]
             destination_path = os.path.join(etichette_local, folder_name)
-            generate_label_node(label, order, destination_path, folder_name, label_logo)
+            generate_label_node(label, order, destination_path)
             percentuale = (order / len(labels_to_generate)) * 100
             progress.update(percent=int(percentuale), message=re.sub(r'\s*\[\d+]', '', label))
     finally:
         progress.close()
 
-    remove_labels(central_labels, use_webdav, local_labels, labels)
+    remove_labels(central_labels, use_webdav, local_labels, library_filenames)
+    align_icons()
 
     paths_from_params = db_scan.get_paths_from_params()
     if paths_from_params:
@@ -688,12 +657,14 @@ def preload_labels_on_local_kodi():
             finally:
                 progress.close()
     preload_new_labels_on_texture_cache()
-    builtin_cmd = f'NotifyAll({addon_id}, OnLabelsPreloaded)'
-    xbmc.executebuiltin(builtin_cmd)
 
 
 if __name__ == '__main__':
     addon_name = xbmcaddon.Addon().getAddonInfo('name')
     addon_id = xbmcaddon.Addon().getAddonInfo('id')
     log(addon_name)
-    preload_labels_on_local_kodi()
+    try:
+        preload_labels_on_local_kodi()
+    finally:
+        # texture refresh attende questa notifica senza timeout: va inviata anche in caso di errore
+        xbmc.executebuiltin(f'NotifyAll({addon_id}, OnLabelsPreloaded)')
