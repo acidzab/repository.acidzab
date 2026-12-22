@@ -100,11 +100,7 @@ def get_textures():
     textures_res = json.loads(json_result).get('result').get('textures')
     textures_urls = []
     for texture in textures_res:
-        url = texture.get('url')
-        # la cache tiene gli URL http com'erano, JSON-RPC dà i thumbnail incapsulati in image://<codificato>/
-        if not url.startswith('image://'):
-            url = f'image://{db_scan.kodi_url_encode(url)}/'
-        textures_urls.append(url)
+        textures_urls.append(texture.get('url'))
     return textures_urls
 
 

@@ -106,14 +106,19 @@ def get_textures():
     }
     json_result = xbmc.executeJSONRPC(json.dumps(json_get_texture_payload))
     textures_res = json.loads(json_result).get('result').get('textures')
-    # chiave come i thumbnail di JSON-RPC (image://<codificato>/), valore l'URL salvato in cache: gli URL http
-    # (copertine versionate del Kodi centrale, artisti remoti) in cache restano com'erano
-    textures_urls = {}
+    textures_urls = []
     for texture in textures_res:
-        url = texture.get('url')
-        key = url if url.startswith('image://') else f'image://{db_scan.kodi_url_encode(url)}/'
-        textures_urls[key] = url
+        textures_urls.append(texture.get('url'))
     return textures_urls
+
+
+def unwrap_image_url(url):
+    # Textures.GetTextures restituisce gli url incapsulati in image://<codificato>/ ma il filtro lavora sull'url
+    # salvato in cache, che per i file senza tipo (http, special://) è il percorso in chiaro
+    inner = url[len('image://'):]
+    if url.startswith('image://') and inner.endswith('/') and '@' not in inner:
+        return decode_url(inner[:-1])
+    return url
 
 
 def get_textures_id(urls_to_query):
@@ -125,7 +130,7 @@ def get_textures_id(urls_to_query):
         or_filter = {
             "field": "url",
             "operator": "is",
-            "value": url
+            "value": unwrap_image_url(url)
         }
         if or_filter not in or_filter_list:
             or_filter_list.append(or_filter)
@@ -380,7 +385,7 @@ def refresh_textures(paths, exec_mode, paths_from_params):
                         if thumbnail and thumbnail not in textures_to_refresh:
                             textures_to_refresh.append(thumbnail)
             if textures_to_refresh:
-                textures_id = get_textures_id([textures.get(url, url) for url in textures_to_refresh])
+                textures_id = get_textures_id(textures_to_refresh)
                 if textures_id:
                     remove_textures(textures_id)
             percentuale = (step / total_types_to_process) * 100

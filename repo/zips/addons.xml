@@ -189,7 +189,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.music.art.preloader" name="Music Library Texture Cache Preloader" version="3.3.3" provider-name="AcidZab">
+</addon><addon id="script.music.art.preloader" name="Music Library Texture Cache Preloader" version="3.3.4" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.zab.commons" version="1.0.10" />
@@ -231,7 +231,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.texture.cache.cleaner" name="Texture Cache Cleaner" version="1.2.7" provider-name="AcidZab">
+</addon><addon id="script.texture.cache.cleaner" name="Texture Cache Cleaner" version="1.2.8" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.zab.commons" version="1.0.10" />
@@ -248,7 +248,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.texture.refresh" name="Texture Refresher" version="3.3.11" provider-name="AcidZab">
+</addon><addon id="script.texture.refresh" name="Texture Refresher" version="3.3.12" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.zab.commons" version="1.0.10" />

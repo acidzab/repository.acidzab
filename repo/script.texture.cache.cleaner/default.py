@@ -61,8 +61,8 @@ def get_textures():
 
 def encode_to_kodi_image_url(art_url, img_url_prefix):
     encoded_url = art_url
-    # gli URL http (copertine versionate) nella cache delle texture restano come sono
-    if not art_url.startswith(('image://', 'http://', 'https://')):
+    # Textures.GetTextures restituisce gli url incapsulati (IMAGE_FILES::URLFromFile): anche gli http vanno incapsulati
+    if not art_url.startswith('image://'):
         encoded_url = img_url_prefix.format(db_scan.kodi_url_encode(art_url))
     return encoded_url
 
