@@ -277,6 +277,16 @@ def backup_local_db(sqlite_db, profile_path):
         sqlite_db.backup(backup)
 
 
+def enable_wal():
+    """Con il WAL Kodi continua a leggere la libreria mentre la replica scrive. L'impostazione resta nel file del db."""
+    try:
+        with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
+            sqlite_db.execute('PRAGMA journal_mode = WAL')
+    except sqlite3.Error as e:
+        # il passaggio richiede il db libero: la replica funziona anche senza, si riprova alla prossima
+        log(f'WAL non attivato: {e}', xbmc.LOGWARNING)
+
+
 def compact_local_db(full):
     """Recupera lo spazio lasciato dalle righe riscritte, come fa Kodi dopo le scansioni."""
     try:
@@ -300,6 +310,7 @@ def replicate(full, progress):
     if local_db_name != f"MyMusic{state['schemaVersion']}.db":
         raise ReplicaError(f"Versioni diverse: centrale {state['schemaVersion']}, locale {local_db_name}")
 
+    enable_wal()
     tables = [table for table, _ in entities.values()] + list(children)
     with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
         modified_since = None if full else get_modified_since(sqlite_db, state['schemaVersion'])
