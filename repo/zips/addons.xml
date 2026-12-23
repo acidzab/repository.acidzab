@@ -139,10 +139,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.label.preloader" name="Label Preloader" version="3.3.7" provider-name="AcidZab">
+</addon><addon id="script.label.preloader" name="Label Preloader" version="3.3.8" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.11" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -174,15 +174,23 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.library.replica" name="Library Replica" version="1.0.2" provider-name="AcidZab">
+</addon><addon id="script.library.replica" name="Library Replica" version="1.0.3" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.requests" version="2.31.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
-        <import addon="script.texture.refresh" version="3.3.12" />
+        <import addon="script.module.zab.commons" version="1.0.11" />
+        <import addon="script.texture.refresh" version="3.3.13" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
+    </extension>
+    <extension point="kodi.context.item" library="context.py">
+        <item>
+            <label>Allinea al Kodi Centrale</label>
+            <visible>String.StartsWith(Container.FolderPath,smb) | String.StartsWith(Container.FolderPath,davs) |
+                String.StartsWith(Container.FolderPath,sources)
+            </visible>
+        </item>
     </extension>
     <extension point="xbmc.addon.metadata">
         <summary lang="it">Replica la libreria musicale centrale senza scansioni</summary>
@@ -193,7 +201,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.module.zab.commons" name="Zab Commons Utils" version="1.0.10" provider-name="AcidZab">
+</addon><addon id="script.module.zab.commons" name="Zab Commons Utils" version="1.0.11" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.requests" version="2.31.0" />
@@ -209,10 +217,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.music.art.preloader" name="Music Library Texture Cache Preloader" version="3.3.4" provider-name="AcidZab">
+</addon><addon id="script.music.art.preloader" name="Music Library Texture Cache Preloader" version="3.3.5" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.11" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -220,31 +228,6 @@
     <extension point="xbmc.addon.metadata">
         <summary lang="it">Precarica le miniature delle varie immagini della libreria musicale</summary>
         <description lang="it">Servizio che si occupa di precaricare nella texture cache tutti i thumbnail degli elementi appena scansionati</description>
-        <platform>all</platform>
-        <license>GNU GENERAL PUBLIC LICENSE Version 2</license>
-        <assets>
-            <icon>icon.png</icon>
-        </assets>
-    </extension>
-</addon><addon id="script.scanner.trigger" name="Scanner Trigger" version="1.6.13" provider-name="AcidZab">
-    <requires>
-        <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
-    </requires>
-    <extension point="xbmc.python.script" library="default.py">
-        <provides>executable</provides>
-    </extension>
-    <extension point="kodi.context.item" library="context.py">
-        <item>
-            <label>Allinea al Kodi Centrale</label>
-            <visible>String.StartsWith(Container.FolderPath,smb) | String.StartsWith(Container.FolderPath,davs) |
-                String.StartsWith(Container.FolderPath,sources)
-            </visible>
-        </item>
-    </extension>
-    <extension point="xbmc.addon.metadata">
-        <summary lang="it">Triggera le scansioni</summary>
-        <description lang="it">Scansiona le cartelle recepite dal db delle scansioni</description>
         <platform>all</platform>
         <license>GNU GENERAL PUBLIC LICENSE Version 2</license>
         <assets>
@@ -268,10 +251,16 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.texture.refresh" name="Texture Refresher" version="3.3.12" provider-name="AcidZab">
+</addon><addon id="script.texture.refresh" name="Texture Refresher" version="3.3.13" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.11" />
+        <import addon="script.file.viewer" version="1.5.9" />
+        <import addon="script.music.art.preloader" version="3.3.5" />
+        <import addon="script.texture.cache.cleaner" version="1.2.8" />
+        <import addon="script.alphabetic.library" version="1.0.9" />
+        <import addon="script.genres.preloader" version="1.0.8" />
+        <import addon="script.label.preloader" version="3.3.8" optional="true" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -304,10 +293,11 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="service.scan.checker" name="Scanner Checker" version="3.5.4" provider-name="AcidZab">
+</addon><addon id="service.scan.checker" name="Scanner Checker" version="3.5.5" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.library.replica" version="1.0.3" />
         <import addon="script.module.websocket" version="1.6.4" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">

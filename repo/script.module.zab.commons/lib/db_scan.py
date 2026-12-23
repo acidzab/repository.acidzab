@@ -104,7 +104,7 @@ def read_params():
 
 
 def get_exec_mode():
-    # exec mode possono essere o scan o init, scanner trigger prevede anche align
+    # exec mode possono essere o scan o init
     exec_mode = None
     parsed_params = read_params()
     if parsed_params and parsed_params.get('mode'):
@@ -330,6 +330,20 @@ def execute_on_db(sqlite_db, query, params=None, execute_many=False):
 def connect_and_execute_to_local_db(db_type, query, params=None, execute_many=False):
     with open_local_db(db_type) as sqlite_db:
         return execute_on_db(sqlite_db, query, params, execute_many)
+
+
+def get_album_ids_by_paths(paths):
+    """Id degli album con brani nelle cartelle indicate (sottocartelle comprese), dal db e senza elencare i file."""
+    query = '''
+            SELECT DISTINCT song.idAlbum
+            FROM song
+                     JOIN path ON path.idPath = song.idPath
+            WHERE INSTR(path.strPath, ?) = 1'''
+    id_albums = {}
+    with open_local_db(music_db) as sqlite_db:
+        for path in paths:
+            id_albums.update(dict.fromkeys(row['idAlbum'] for row in execute_on_db(sqlite_db, query, (path,))))
+    return list(id_albums)
 
 
 def configure_local_dbs():

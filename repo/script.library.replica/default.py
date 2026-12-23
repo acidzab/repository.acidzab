@@ -251,7 +251,7 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state):
             FROM main.path
                      JOIN main.source_path ON INSTR(path.strPath, source_path.strPath) = 1
                      JOIN main.song ON song.idPath = path.idPath''')
-    # sul centrale non tutti i cofanetti sono marcati: stessa regola dello scanner trigger
+    # sul centrale non tutti i cofanetti sono marcati: almeno tre dischi, tutti con un titolo diverso
     sqlite_db.execute('''
             UPDATE main.album SET bBoxedSet = 1
             WHERE bBoxedSet IS NOT 1
@@ -286,15 +286,17 @@ def count_songs(sqlite_db):
     return sqlite_db.execute('SELECT COUNT(*) FROM main.song').fetchone()[0]
 
 
-def refresh_library_views(paths, refresh_all):
+def refresh_library_views(changed_paths, central_paths, refresh_all):
     """
     Texture refresh aggiorna copertine, viste e voci musicali (etichette, generi, lettere). Avvia anche una scansione
     fittizia: solo a fine scansione Kodi ricontrolla se la libreria ha contenuti e mostra la musica nella home.
     """
+    # i parametri degli addon usano i path del centrale
+    paths = {*map(db_scan.convert_from_davs_to_smb, changed_paths), *central_paths}
     if refresh_all or len(paths) > max_single_paths:
         params = '?mode=init'
     else:
-        query_string = ';'.join(f'path={db_scan.convert_from_davs_to_smb(path)}' for path in paths)
+        query_string = ';'.join(f'path={path}' for path in sorted(paths))
         params = db_scan.encode_string(f'?{query_string};mode=scan', safe_chars='()!')
     xbmc.executebuiltin(f'RunAddon(script.texture.refresh,{params})', True)
 
@@ -340,7 +342,7 @@ def compact_local_db(full):
         log(f'Compattazione rimandata: {e}', xbmc.LOGWARNING)
 
 
-def replicate(full, refresh_all, progress):
+def replicate(full, refresh_all, central_paths, progress):
     db_params = db_scan.get_db_params()
     use_webdav = db_params.get('sourcetype') == 'webdav'
     check_no_scan(db_params)
@@ -390,8 +392,8 @@ def replicate(full, refresh_all, progress):
         if os.path.exists(stage_path):
             os.remove(stage_path)
     log(f"Replica {'completa' if full else 'differenziale'} terminata")
-    if full or refresh_all or changed_paths or songs_removed:
-        refresh_library_views(changed_paths, full or refresh_all)
+    if full or refresh_all or changed_paths or central_paths or songs_removed:
+        refresh_library_views(changed_paths, central_paths, full or refresh_all)
     return True
 
 
@@ -413,9 +415,11 @@ def main():
         # RunAddon(script.library.replica,full) forza la copia completa.
         # Con init si riallineano copertine e voci di tutta la libreria anche se non è cambiato nulla
         refresh_all = 'init' in sys.argv[1:]
-        if not replicate('full' in sys.argv[1:], refresh_all, progress):
+        # cartelle di cui il centrale segnala nuove copertine, che potrebbero non risultare tra le modifiche
+        central_paths = db_scan.get_paths_from_params()
+        if not replicate('full' in sys.argv[1:], refresh_all, central_paths, progress):
             log('Libreria locale disallineata, eseguo una copia completa')
-            replicate(True, refresh_all, progress)
+            replicate(True, refresh_all, central_paths, progress)
         success = True
         message = 'Libreria aggiornata'
         xbmc.executebuiltin('Container.Refresh')

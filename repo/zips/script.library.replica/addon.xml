@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="script.library.replica" name="Library Replica" version="1.0.2" provider-name="AcidZab">
+<addon id="script.library.replica" name="Library Replica" version="1.0.3" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0"/>
         <import addon="script.module.requests" version="2.31.0"/>
-        <import addon="script.module.zab.commons" version="1.0.10"/>
-        <import addon="script.texture.refresh" version="3.3.12"/>
+        <import addon="script.module.zab.commons" version="1.0.11"/>
+        <import addon="script.texture.refresh" version="3.3.13"/>
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
+    </extension>
+    <extension point="kodi.context.item" library="context.py">
+        <item>
+            <label>Allinea al Kodi Centrale</label>
+            <visible>String.StartsWith(Container.FolderPath,smb) | String.StartsWith(Container.FolderPath,davs) |
+                String.StartsWith(Container.FolderPath,sources)
+            </visible>
+        </item>
     </extension>
     <extension point="xbmc.addon.metadata">
         <summary lang="it">Replica la libreria musicale centrale senza scansioni</summary>

@@ -246,28 +246,6 @@ def get_albums_by_ids(id_albums):
     return albums
 
 
-def get_id_albums_by_paths(id_albums, scanned_path):
-    get_directory_payload = {
-        "jsonrpc": "2.0",
-        "method": "Files.GetDirectory",
-        "id": "1",
-        "params": {
-            "directory": scanned_path,
-            "media": "music",
-            "properties": [
-                "albumid"
-            ]
-        }
-    }
-    json_result = json.loads(xbmc.executeJSONRPC(json.dumps(get_directory_payload, ensure_ascii=False))).get('result')
-    if json_result:
-        for file in json_result.get('files'):
-            if file.get('albumid') and file.get('albumid') not in id_albums:
-                id_albums.append(file.get('albumid'))
-            elif file.get('type') == 'unknown' and file.get('filetype') == 'directory':
-                get_id_albums_by_paths(id_albums, file.get('file'))
-
-
 def build_entity_map(textures, id_albums_added):
     entities_by_type = {}
     id_artists = set()
@@ -356,9 +334,7 @@ def get_labels_to_refresh(recently_added_albums):
 
 def refresh_textures(paths, exec_mode, paths_from_params):
     textures = get_textures()
-    id_albums = []
-    for added_path in paths:
-        get_id_albums_by_paths(id_albums, added_path)
+    id_albums = db_scan.get_album_ids_by_paths(paths)
     entities_by_type = build_entity_map(textures, id_albums)
 
     progress = xbmcgui.DialogProgressBG()
@@ -392,6 +368,7 @@ def refresh_textures(paths, exec_mode, paths_from_params):
             progress.update(percent=int(percentuale))
     finally:
         progress.close()
+    # cartella inesistente: Kodi non legge file, ma a fine scansione ricontrolla se la libreria ha contenuti
     scan_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.Scan", "id": "1",
                     "params": {"directory": "/script.texture.refresh", "showdialogs": False}}
     xbmc.executeJSONRPC(json.dumps(scan_payload))

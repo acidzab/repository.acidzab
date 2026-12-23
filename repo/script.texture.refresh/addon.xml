@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="script.texture.refresh" name="Texture Refresher" version="3.3.12" provider-name="AcidZab">
+<addon id="script.texture.refresh" name="Texture Refresher" version="3.3.13" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0"/>
-        <import addon="script.module.zab.commons" version="1.0.10"/>
+        <import addon="script.module.zab.commons" version="1.0.11"/>
+        <import addon="script.file.viewer" version="1.5.9"/>
+        <import addon="script.music.art.preloader" version="3.3.5"/>
+        <import addon="script.texture.cache.cleaner" version="1.2.8"/>
+        <import addon="script.alphabetic.library" version="1.0.9"/>
+        <import addon="script.genres.preloader" version="1.0.8"/>
+        <import addon="script.label.preloader" version="3.3.8" optional="true"/>
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>

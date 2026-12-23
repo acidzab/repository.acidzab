@@ -73,15 +73,15 @@ def handle_message(message):
     operation = message.get('operation')
     paths = message.get('paths')
     if operation == "scan":
-        log('È stata effettuata una scansione, procediamo ad effettuare la scansione')
+        log('È stata effettuata una scansione sul centrale, sincronizzo la libreria')
         execute_addon_with_builtin('service.autoexec.library.sync')
     elif operation == "align":
         log('È stato richiesto un allineamento dei dati col db centrale')
-        params = db_scan.encode_string('?mode=init', safe_chars='()!')
+        params = 'init'
         if paths:
             query_string = ';'.join([f"path={path}" for path in paths if path])
-            params = db_scan.encode_string(f'?{query_string};mode={operation}', safe_chars='()!')
-        execute_addon_with_builtin('script.scanner.trigger', params)
+            params = db_scan.encode_string(f'?{query_string}', safe_chars='()!')
+        execute_addon_with_builtin('script.library.replica', params)
     else:
         log(f"Comando sconosciuto: {message}")
 
