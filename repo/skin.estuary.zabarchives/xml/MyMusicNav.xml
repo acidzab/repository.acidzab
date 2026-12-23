@@ -47,13 +47,11 @@
 						<include>MediaMenuLabelCommon</include>
 						<label>$LOCALIZE[31020]</label>
 					</control>
-					<control type="togglebutton" id="619">
+					<control type="button" id="619">
 						<include>MediaMenuItemsCommon</include>
 						<label>$LOCALIZE[653]</label>
-						<onclick>UpdateLibrary(music)</onclick>
+						<onclick>RunAddon(service.autoexec.library.sync)</onclick>
 						<visible>!Container.Content(addons)+ String.IsEmpty(Container.PluginName)</visible>
-						<altlabel>$LOCALIZE[13353]</altlabel>
-						<usealttexture>library.isscanningmusic</usealttexture>
 					</control>
 					<control type="radiobutton" id="16">
 						<label>$LOCALIZE[589]</label>

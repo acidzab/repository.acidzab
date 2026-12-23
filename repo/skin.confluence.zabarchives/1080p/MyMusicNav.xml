@@ -140,15 +140,14 @@
 					<align>center</align>
 					<aligny>center</aligny>
 				</control>
-				<control type="togglebutton" id="20">
+				<!-- non usare id 20: Kodi avvierebbe la scansione dei file -->
+				<control type="button" id="619">
 					<description>Update library</description>
 					<textwidth>353</textwidth>
 					<include>ButtonCommonValues</include>
 					<label>653</label>
-					<altlabel>13353</altlabel>
-					<alttexturefocus border="5">button-focus.png</alttexturefocus>
-					<alttexturenofocus />
-					<usealttexture>library.isscanningmusic</usealttexture>
+					<onclick>RunAddon(service.autoexec.library.sync)</onclick>
+					<visible>!Container.Content(addons) + String.IsEmpty(Container.PluginName)</visible>
 				</control>
 				<control type="button" id="204">
 					<description>Get more</description>
