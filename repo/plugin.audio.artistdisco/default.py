@@ -1,25 +1,20 @@
 import json
 import sys
-import xml.etree.ElementTree as ET
 from urllib.parse import urlencode, parse_qsl, quote
-from xml.dom import minidom
 
 import xbmc
 import xbmcgui
 import xbmcplugin
-import xbmcvfs
 
 
-HIDE_EMPTY = True
+BASE = sys.argv[0]
+HANDLE = int(sys.argv[1])
 LETTERS = [chr(c) for c in range(ord("A"), ord("Z") + 1)]
 PROPS = ["thumbnail", "description", "genre"]
 ICON_FOLDER = {"icon": "DefaultFolder.png", "thumb": "DefaultFolder.png"}
 ICON_ARTIST = "DefaultArtist.png"
-ICON_ARTIST_NODE = "DefaultMusicArtists.png"
 ALPHANUMERIC_FOLDER = "#0"
-ARTISTS_NODE_LOCAL_PATH = xbmcvfs.translatePath(f'special://masterprofile/library/music/artists.xml')
 
-FORCE_VIEW = True
 # skin -> {tipo contenuto: id del controllo view}; gli id vanno verificati per ogni skin/versione
 VIEWS = {
     "skin.estuary.zabarchives": {"artists": 54},
@@ -32,23 +27,30 @@ def _is(field, op, value):
     return {"field": field, "operator": op, "value": [value]}
 
 
-# (chiave, etichetta, builder regole)
+def _own(*type_rules):
+    return lambda n: [_is("albumartist", "is", n), *type_rules]
+
+
+# (etichetta, builder regole)
 CATEGORIES = [
-    ("album", "Album", lambda n: [
-        _is("albumartist", "is", n), _is("type", "contains", "album"),
+    ("Album", _own(
+        _is("type", "contains", "album"),
         _is("type", "doesnotcontain", "compilation"),
-        _is("type", "doesnotcontain", "dj-mix")]),
-    ("ep", "EP", lambda n: [_is("albumartist", "is", n), _is("type", "contains", "ep")]),
-    ("single", "Singoli", lambda n: [_is("albumartist", "is", n), _is("type", "contains", "single")]),
-    ("compilation", "Compilation", lambda n: [_is("albumartist", "is", n), _is("type", "contains", "compilation")]),
-    ("djmix", "DJ Mix", lambda n: [_is("albumartist", "is", n), _is("type", "contains", "dj mix")]),
-    ("appears", "Appare su", lambda n: [_is("artist", "is", n), _is("albumartist", "isnot", n)]),
+        _is("type", "doesnotcontain", "dj mix"))),
+    ("EP", _own(_is("type", "contains", "ep"))),
+    ("Singoli", _own(_is("type", "contains", "single"))),
+    ("Compilation", _own(_is("type", "contains", "compilation"))),
+    ("DJ Mix", _own(_is("type", "contains", "dj mix"))),
+    ("Appare su", lambda n: [_is("artist", "is", n), _is("albumartist", "isnot", n)]),
 ]
 
 
 def rpc(method, params):
     req = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
-    return json.loads(xbmc.executeJSONRPC(json.dumps(req))).get("result", {})
+    res = json.loads(xbmc.executeJSONRPC(json.dumps(req)))
+    if "error" in res:
+        xbmc.log("plugin.audio.artistdisco: %s: %s" % (method, res["error"]), xbmc.LOGERROR)
+    return res.get("result", {})
 
 
 def url(**kw):
@@ -78,8 +80,6 @@ def all_artists_light():
 
 
 def set_view(kind):
-    if not FORCE_VIEW:
-        return
     vid = VIEWS.get(xbmc.getSkinDir(), {}).get(kind)
     if not vid:
         return
@@ -100,8 +100,7 @@ def set_view(kind):
 
 def _folder_item(label):
     li = xbmcgui.ListItem(label)
-    art = dict(ICON_FOLDER)
-    li.setArt(art)
+    li.setArt(ICON_FOLDER)
     return li
 
 
@@ -124,11 +123,11 @@ def add_artist(a):
     tag.setArtist(name)
     # Estuary (pannello info): bio da Artist_Description se DBType=artist, altrimenti lista release via DBID
     tag.setDbId(a["artistid"], "artist")
-    tag.setGenres(a.get("genre", []))
-    genres = " / ".join(a.get("genre", []))
+    genres = a.get("genre", [])
+    tag.setGenres(genres)
     li.setProperty("Artist_Description", a.get("description", ""))
     li.setProperty("artist_musicid", str(a["artistid"]))  # permette a Kodi di aprire il dialogo info artista
-    li.setProperty("Artist_Genre", genres)
+    li.setProperty("Artist_Genre", " / ".join(genres))
     li.setProperty("InfoListPath", "musicdb://artists/%d/" % a["artistid"])  # letta da InfoListPathVar della skin
     xbmcplugin.addDirectoryItem(
         HANDLE, url(action="artist", id=a["artistid"], name=name), li, True)
@@ -156,26 +155,12 @@ def list_letter(letter):
 def list_artist(artist_id, name):
     xbmcplugin.setContent(HANDLE, "files")
     xbmcplugin.setPluginCategory(HANDLE, name)
-    for _key, label, build in CATEGORIES:
+    for label, build in CATEGORIES:
         path = musicdb_path(build(name), artist_id)
-        if HIDE_EMPTY and not has_items(path):
-            continue
-        xbmcplugin.addDirectoryItem(HANDLE, path, _folder_item(label), True)
+        if has_items(path):
+            xbmcplugin.addDirectoryItem(HANDLE, path, _folder_item(label), True)
     xbmcplugin.endOfDirectory(HANDLE, cacheToDisc=False)
     set_view("files")
-
-def generate_artists_folder_node():
-    destination_path = xbmcvfs.translatePath(ARTISTS_NODE_LOCAL_PATH)
-    node = ET.Element('node', order=str(30), type='folder')
-    label = ET.SubElement(node, 'label')
-    label.text = '133'
-    icon = ET.SubElement(node, 'icon')
-    icon.text = ICON_ARTIST_NODE
-    path = ET.SubElement(node, 'path')
-    path.text = f'plugin://plugin.audio.artistdisco/'
-    node_xml = minidom.parseString(ET.tostring(node, encoding='UTF-8')).toprettyxml()
-    with xbmcvfs.File(destination_path, 'w') as genre_file:
-        genre_file.write(node_xml)
 
 
 def router():
@@ -188,7 +173,6 @@ def router():
     else:
         list_letters()
 
+
 if __name__ == '__main__':
-    HANDLE = int(sys.argv[1])
-    BASE = sys.argv[0]
     router()
