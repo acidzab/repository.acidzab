@@ -1,5 +1,6 @@
 import json
 import os.path
+import sqlite3
 from datetime import datetime, timedelta
 
 import xbmc
@@ -167,18 +168,51 @@ def find_moved_folder(old_paths, new_paths, sources, local_paths, central_paths)
 
 
 def relocate_path(old_path, new_path, db_params):
-    # così id, ascolti e voti restano (serve la patch AudioLibrary.Relocate).
-    # Se non riesce ci pensa la scansione, come per un album nuovo
+    """
+    Sposta una cartella nel db locale senza passare dalla scansione, così id, ascolti e voti restano.
+    Stessa logica della patch AudioLibrary.Relocate del centrale, che sui client non c'è; le copertine le allinea
+    poi lo scanner trigger. Se non riesce ci pensa la scansione, come per un album nuovo.
+    """
     if db_params.get('sourcetype') == 'webdav':
         old_path, new_path = db_scan.convert_from_smb_to_davs(old_path), db_scan.convert_from_smb_to_davs(new_path)
-    json_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.Relocate", "id": "1",
-                    "params": {"from": old_path, "to": new_path}}
-    error = json.loads(xbmc.executeJSONRPC(json.dumps(json_payload, ensure_ascii=False))).get('error')
-    if error:
-        xbmc.log(f'Percorso non aggiornato da {old_path} a {new_path}: {error}', xbmc.LOGWARNING)
-    else:
-        xbmc.log(f'Percorso aggiornato da {old_path} a {new_path}', xbmc.LOGINFO)
-    return not error
+    if xbmc.getCondVisibility('Library.IsScanningMusic') or not xbmcvfs.exists(new_path):
+        return False
+    moved_query = 'SELECT idPath, ? || SUBSTR(strPath, LENGTH(?) + 1) AS strPath FROM path WHERE INSTR(strPath, ?) = 1'
+    existing_query = '''
+            SELECT idPath, EXISTS (SELECT 1 FROM song WHERE song.idPath = path.idPath) AS hasSongs
+            FROM path
+            WHERE strPath = ? AND INSTR(strPath, ?) <> 1'''
+    # la cartella può essere finita sotto un'altra sorgente
+    delete_sources_query = 'DELETE FROM album_source WHERE idAlbum IN (SELECT idAlbum FROM song WHERE idPath = ?)'
+    insert_sources_query = '''
+            INSERT OR IGNORE INTO album_source (idSource, idAlbum)
+            SELECT DISTINCT source_path.idSource, song.idAlbum
+            FROM song
+                     JOIN path ON path.idPath = song.idPath
+                     JOIN source_path ON INSTR(path.strPath, source_path.strPath) = 1
+            WHERE song.idAlbum IN (SELECT idAlbum FROM song WHERE idPath = ?)'''
+    try:
+        with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
+            moved = db_scan.execute_on_db(sqlite_db, moved_query, (new_path, old_path, old_path))
+            existing = [row for path in moved
+                        for row in db_scan.execute_on_db(sqlite_db, existing_query, (path['strPath'], old_path))]
+            if not moved or any(row['hasSongs'] for row in existing):
+                xbmc.log(f'Percorso non aggiornato da {old_path} a {new_path}: cartella di origine assente o '
+                         f'destinazione già censita', xbmc.LOGWARNING)
+                return False
+            moved_ids = [(path['idPath'],) for path in moved]
+            if existing:
+                db_scan.execute_on_db(sqlite_db, 'DELETE FROM path WHERE idPath = ?',
+                                      [(row['idPath'],) for row in existing], True)
+            db_scan.execute_on_db(sqlite_db, 'UPDATE path SET strPath = ? WHERE idPath = ?',
+                                  [(path['strPath'], path['idPath']) for path in moved], True)
+            db_scan.execute_on_db(sqlite_db, delete_sources_query, moved_ids, True)
+            db_scan.execute_on_db(sqlite_db, insert_sources_query, moved_ids, True)
+    except sqlite3.Error as e:
+        xbmc.log(f'Percorso non aggiornato da {old_path} a {new_path}: {e}', xbmc.LOGWARNING)
+        return False
+    xbmc.log(f'Percorso aggiornato da {old_path} a {new_path}', xbmc.LOGINFO)
+    return True
 
 
 def get_releases_to_align(db_params, sources, central_paths):
