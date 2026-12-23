@@ -20,6 +20,8 @@ running_property = 'script.library.replica.running'
 page_size = 1000
 # quota di pagine vuote oltre la quale conviene compattare il db dopo una replica differenziale
 max_free_ratio = 0.1
+# oltre questa soglia si riallineano viste, copertine e voci di tutta la libreria invece che delle singole cartelle
+max_single_paths = 100
 
 # entità del gateway -> tabella principale e chiave.
 # I figli vengono prima dei genitori: ciò che nasce sul centrale durante il download trova sempre album e path
@@ -248,6 +250,17 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state):
             FROM main.path
                      JOIN main.source_path ON INSTR(path.strPath, source_path.strPath) = 1
                      JOIN main.song ON song.idPath = path.idPath''')
+    # sul centrale non tutti i cofanetti sono marcati: stessa regola dello scanner trigger
+    sqlite_db.execute('''
+            UPDATE main.album SET bBoxedSet = 1
+            WHERE bBoxedSet IS NOT 1
+              AND idAlbum IN (SELECT idAlbum
+                              FROM (SELECT idAlbum, MIN(strDiscSubtitle) AS title
+                                    FROM main.song
+                                    WHERE strDiscSubtitle <> ''
+                                    GROUP BY idAlbum, iTrack >> 16)
+                              GROUP BY idAlbum
+                              HAVING COUNT(*) >= 3 AND COUNT(*) = COUNT(DISTINCT title))''')
     # date da cui Kodi e le skin capiscono che la libreria è cambiata
     sqlite_db.execute('''UPDATE main.versiontagscan SET lastscanned = DATETIME('now'),
                              artistlinksupdated = DATETIME('now'), genresupdated = DATETIME('now')''')
@@ -257,6 +270,32 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state):
                       (state['schemaVersion'], state['nextModifiedSince']))
     for trigger in triggers:
         sqlite_db.execute(trigger['sql'])
+
+
+def get_changed_paths(sqlite_db):
+    return [row['strPath'] for row in sqlite_db.execute('''
+            SELECT DISTINCT path.strPath
+            FROM main.song
+                     JOIN main.path ON path.idPath = song.idPath
+            WHERE song.idSong IN (SELECT idSong FROM stage.song)
+               OR song.idAlbum IN (SELECT idAlbum FROM stage.album)''')]
+
+
+def count_songs(sqlite_db):
+    return sqlite_db.execute('SELECT COUNT(*) FROM main.song').fetchone()[0]
+
+
+def refresh_library_views(paths, refresh_all):
+    """
+    Texture refresh aggiorna copertine, viste e voci musicali (etichette, generi, lettere). Avvia anche una scansione
+    fittizia: solo a fine scansione Kodi ricontrolla se la libreria ha contenuti e mostra la musica nella home.
+    """
+    if refresh_all or len(paths) > max_single_paths:
+        params = '?mode=init'
+    else:
+        query_string = ';'.join(f'path={db_scan.convert_from_davs_to_smb(path)}' for path in paths)
+        params = db_scan.encode_string(f'?{query_string};mode=scan', safe_chars='()!')
+    xbmc.executebuiltin(f'RunAddon(script.texture.refresh,{params})', True)
 
 
 def count_local_only_songs(sqlite_db):
@@ -300,7 +339,7 @@ def compact_local_db(full):
         log(f'Compattazione rimandata: {e}', xbmc.LOGWARNING)
 
 
-def replicate(full, progress):
+def replicate(full, refresh_all, progress):
     db_params = db_scan.get_db_params()
     use_webdav = db_params.get('sourcetype') == 'webdav'
     check_no_scan(db_params)
@@ -340,13 +379,18 @@ def replicate(full, progress):
                                     f'libreria (i file non vengono toccati). Continuare?'):
                     raise ReplicaError('Annullata')
                 backup_local_db(sqlite_db, profile_path)
+            songs_before = count_songs(sqlite_db)
             apply_stage(sqlite_db, columns, full, use_webdav, state)
+            changed_paths = get_changed_paths(sqlite_db)
+            songs_removed = count_songs(sqlite_db) < songs_before
         progress.update(95, message='Compatto il database')
         compact_local_db(full)
     finally:
         if os.path.exists(stage_path):
             os.remove(stage_path)
     log(f"Replica {'completa' if full else 'differenziale'} terminata")
+    if full or refresh_all or changed_paths or songs_removed:
+        refresh_library_views(changed_paths, full or refresh_all)
     return True
 
 
@@ -358,10 +402,12 @@ def main():
     progress = xbmcgui.DialogProgressBG()
     progress.create(addon_name, message='Contatto il server centrale')
     try:
-        # RunAddon(script.library.replica,full) forza la copia completa
-        if not replicate('full' in sys.argv[1:], progress):
+        # RunAddon(script.library.replica,full) forza la copia completa.
+        # Con init si riallineano copertine e voci di tutta la libreria anche se non è cambiato nulla
+        refresh_all = 'init' in sys.argv[1:]
+        if not replicate('full' in sys.argv[1:], refresh_all, progress):
             log('Libreria locale disallineata, eseguo una copia completa')
-            replicate(True, progress)
+            replicate(True, refresh_all, progress)
         message = 'Libreria aggiornata'
         xbmc.executebuiltin('Container.Refresh')
     except (ReplicaError, requests.RequestException, sqlite3.Error) as e:
