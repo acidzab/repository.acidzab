@@ -323,13 +323,14 @@ def backup_local_db(sqlite_db, profile_path):
 
 
 def enable_wal():
-    """Con il WAL Kodi continua a leggere la libreria mentre la replica scrive. L'impostazione resta nel file del db."""
-    try:
-        with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
-            sqlite_db.execute('PRAGMA journal_mode = WAL')
-    except sqlite3.Error as e:
-        # il passaggio richiede il db libero: la replica funziona anche senza, si riprova alla prossima
-        log(f'WAL non attivato: {e}', xbmc.LOGWARNING)
+    """Con il WAL Kodi continua a leggere i db mentre gli addon scrivono. L'impostazione resta nel file del db."""
+    for db_type in (db_scan.music_db, db_scan.texture_db, db_scan.view_modes_db):
+        try:
+            with db_scan.open_local_db(db_type) as sqlite_db:
+                sqlite_db.execute('PRAGMA journal_mode = WAL')
+        except sqlite3.Error as e:
+            # il passaggio richiede il db libero: la replica funziona anche senza, si riprova alla prossima
+            log(f'WAL non attivato su {db_type}: {e}', xbmc.LOGWARNING)
 
 
 def compact_local_db(full):
