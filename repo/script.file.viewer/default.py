@@ -307,11 +307,11 @@ def get_thumbs_to_cache(id_albums, exec_mode,
             infos_album.append(iDisc)
             infos_album_by_path[strPath] = infos_album
         for id_album in arts_by_id_album.keys():
-            paths = paths_by_id_album.get(id_album)
+            paths = paths_by_id_album.get(id_album, [])
             arts = arts_by_id_album.get(id_album)
             common_path = get_album_common_path(paths, sources)
-            paths_to_check = []
-            paths_to_check.append(common_path)
+            # None se l'album sta fuori dalle sorgenti configurate: restano le sue cartelle
+            paths_to_check = [common_path] if common_path else []
             if common_path not in paths:
                 paths_to_check.extend(paths)
             for path in paths_to_check:
@@ -320,7 +320,9 @@ def get_thumbs_to_cache(id_albums, exec_mode,
                     art_type = f'thumb{infos_album[0]}'
                 else:
                     art_type = 'thumb'
-                url = arts.get(art_type)
+                url = arts.get(art_type) or arts.get('thumb')
+                if not url:
+                    continue
                 encoded_image = get_kodi_image_path(url)
                 message = f'{path}' if not use_webdav else f'{unquote(path)}'
                 thumbs_to_cache[encoded_image] = (message, path)
@@ -508,10 +510,12 @@ def switch_to_thumb_view_for_files():
     convert_to_thumb_view(paths_to_convert, use_webdav, id_albums, exec_mode, sources_paths, texture_by_dir)
     convert_playlists_to_info_media_view()
     force_music_library_views(sources)
-    builtin_cmd = f'NotifyAll({addon_id}, OnViewSwitched)'
-    xbmc.executebuiltin(builtin_cmd)
 
 
 if __name__ == '__main__':
     log(addon_name)
-    switch_to_thumb_view_for_files()
+    try:
+        switch_to_thumb_view_for_files()
+    finally:
+        # texture refresh attende questa notifica senza timeout: va inviata anche in caso di errore
+        xbmc.executebuiltin(f'NotifyAll({addon_id}, OnViewSwitched)')
