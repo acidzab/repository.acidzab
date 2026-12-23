@@ -145,6 +145,42 @@ def reset_paths_hash(paths, db_params):
         db_scan.execute_on_db(sqlite_db, query, local_paths, True)
 
 
+def get_local_paths(db_params):
+    use_webdav = db_params.get('sourcetype') == 'webdav'
+    results = db_scan.connect_and_execute_to_local_db(db_scan.music_db, 'SELECT strPath FROM path')
+    return {db_scan.convert_from_davs_to_smb(result['strPath']) if use_webdav else result['strPath'] for result in
+            results}
+
+
+def find_moved_folder(old_paths, new_paths, sources, local_paths, central_paths):
+    """Cartella vecchia e nuova di un album spostato sul centrale, None se non è uno spostamento dell'intera cartella."""
+    old_folder = get_album_common_path(old_paths, sources)
+    new_folder = get_album_common_path(new_paths, sources)
+    if not old_folder or not new_folder:
+        return None
+    # se sul centrale c'è ancora qualcosa nella vecchia cartella, spostarla trascinerebbe anche altri album
+    if any(path.startswith(old_folder) for path in central_paths):
+        return None
+    # le sottocartelle devono ritrovarsi tutte nella nuova posizione
+    moved_paths = {new_folder + path[len(old_folder):] for path in local_paths if path.startswith(old_folder)}
+    return (old_folder, new_folder) if moved_paths and moved_paths <= central_paths else None
+
+
+def relocate_path(old_path, new_path, db_params):
+    # così id, ascolti e voti restano (serve la patch AudioLibrary.Relocate).
+    # Se non riesce ci pensa la scansione, come per un album nuovo
+    if db_params.get('sourcetype') == 'webdav':
+        old_path, new_path = db_scan.convert_from_smb_to_davs(old_path), db_scan.convert_from_smb_to_davs(new_path)
+    json_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.Relocate", "id": "1",
+                    "params": {"from": old_path, "to": new_path}}
+    error = json.loads(xbmc.executeJSONRPC(json.dumps(json_payload, ensure_ascii=False))).get('error')
+    if error:
+        xbmc.log(f'Percorso non aggiornato da {old_path} a {new_path}: {error}', xbmc.LOGWARNING)
+    else:
+        xbmc.log(f'Percorso aggiornato da {old_path} a {new_path}', xbmc.LOGINFO)
+    return not error
+
+
 def get_releases_to_align(db_params, sources, central_paths):
     central_albums = get_album_infos(True, db_params, sources, central_paths)
     local_albums = get_album_infos(False, db_params, sources, central_paths)
@@ -177,10 +213,17 @@ def get_releases_to_align(db_params, sources, central_paths):
             albums_to_add.append({'mbid': mbid, 'path': list(paths_to_add)})
 
     # Path da rimuovere: presenti in local ma non in central
+    added_paths_by_mbid = {album.get('mbid'): album.get('path') for album in albums_to_add}
+    all_local_paths = get_local_paths(db_params)
     for mbid, local_paths in local_dict.items():
         central_dirs = central_dict.get(mbid, set())
         paths_to_remove = local_paths - central_dirs
         if paths_to_remove:
+            # album spostato: la nuova cartella resta tra quelle da scansionare, per allineare tag e artwork
+            moved_folder = find_moved_folder(paths_to_remove, added_paths_by_mbid.get(mbid), sources, all_local_paths,
+                                             central_paths) if mbid else None
+            if moved_folder and relocate_path(*moved_folder, db_params):
+                continue
             albums_to_remove.append({'mbid': mbid, 'path': list(paths_to_remove)})
 
     # Path degli album incompleti: stesso album su entrambe le istanze ma numero di tracce diverso
