@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="script.library.replica" name="Library Replica" version="1.0.0" provider-name="AcidZab">
+    <requires>
+        <import addon="xbmc.python" version="3.1.0"/>
+        <import addon="script.module.requests" version="2.31.0"/>
+        <import addon="script.module.zab.commons" version="1.0.10"/>
+    </requires>
+    <extension point="xbmc.python.script" library="default.py">
+        <provides>executable</provides>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="it">Replica la libreria musicale centrale senza scansioni</summary>
+        <description lang="it">Copia i dati del database centrale nel database musicale locale senza leggere i file</description>
+        <platform>all</platform>
+        <license>GNU GENERAL PUBLIC LICENSE Version 2</license>
+        <assets>
+            <icon>icon.png</icon>
+        </assets>
+    </extension>
+</addon>

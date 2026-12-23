@@ -1,0 +1,366 @@
+import os
+import sqlite3
+import sys
+from contextlib import closing
+
+import requests
+import xbmc
+import xbmcaddon
+import xbmcgui
+import xbmcvfs
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+import db_scan
+
+addon = xbmcaddon.Addon()
+addon_name = addon.getAddonInfo('name')
+home_window = xbmcgui.Window(10000)
+running_property = 'script.library.replica.running'
+page_size = 1000
+# quota di pagine vuote oltre la quale conviene compattare il db dopo una replica differenziale
+max_free_ratio = 0.1
+
+# entità del gateway -> tabella principale e chiave.
+# I figli vengono prima dei genitori: ciò che nasce sul centrale durante il download trova sempre album e path
+entities = {
+    'songs': ('song', 'idSong'),
+    'albums': ('album', 'idAlbum'),
+    'artists': ('artist', 'idArtist'),
+    'paths': ('path', 'idPath'),
+    'genres': ('genre', 'idGenre'),
+    'roles': ('role', 'idRole'),
+    'arts': ('art', 'art_id'),
+}
+# entità con dateModified, le uniche scaricabili in modo differenziale
+delta_entities = ('songs', 'albums', 'artists')
+# tabelle collegate -> entità a cui appartengono: di un'entità modificata si riscrivono tutte le righe
+children = {
+    'song_artist': 'songs',
+    'song_genre': 'songs',
+    'album_artist': 'albums',
+    'discography': 'artists',
+}
+
+
+class ReplicaError(Exception):
+    pass
+
+
+def log(msg, level=xbmc.LOGINFO):
+    xbmc.log(f'{addon_name}: {msg}', level)
+
+
+class Gateway:
+    def __init__(self, db_params):
+        self.base_url = f"{db_params.get('dbgateway')}/kodi-clients/replica"
+        self.monitor = xbmc.Monitor()
+        # una sola connessione per tutte le pagine, con nuovi tentativi se cade
+        self.session = requests.Session()
+        self.session.auth = (db_params.get('dbgatewayuser'), db_params.get('dbgatewaypass'))
+        adapter = HTTPAdapter(max_retries=Retry(total=5, backoff_factor=1, status_forcelist=(502, 503, 504)))
+        self.session.mount('http://', adapter)
+        self.session.mount('https://', adapter)
+
+    def get(self, path, **params):
+        if self.monitor.abortRequested():
+            raise ReplicaError('Kodi in chiusura')
+        response = self.session.get(f'{self.base_url}/{path}', params=params, timeout=(15, 120))
+        response.raise_for_status()
+        return response.json()
+
+    def pages(self, entity, modified_since):
+        table, id_col = entities[entity]
+        params = {'limit': page_size, 'after_id': 0}
+        if modified_since and entity in delta_entities:
+            params['modified_since'] = modified_since
+        while True:
+            page = self.get(entity, **params)
+            yield page
+            if len(page[table]) < page_size:
+                return
+            params['after_id'] = page[table][-1][id_col]
+
+
+def check_no_scan(db_params):
+    # durante una scansione Kodi toglie e rimette i brani delle cartelle: si copierebbe una libreria a metà
+    if xbmc.getCondVisibility('Library.IsScanningMusic'):
+        raise ReplicaError('Scansione locale in corso')
+    condition = 'Library.IsScanningMusic'
+    payload = {'jsonrpc': '2.0', 'id': '1', 'method': 'XBMC.GetInfoBooleans', 'params': {'booleans': [condition]}}
+    if db_scan.execute_from_central_kodi_webserver(db_params, payload)['result'][condition]:
+        raise ReplicaError('Scansione in corso sul Kodi centrale')
+
+
+def get_modified_since(sqlite_db, schema_version):
+    # lo stato sta nel db musicale: se il db viene ricreato sparisce con lui e si riparte da una copia completa
+    if not sqlite_db.execute("SELECT 1 FROM sqlite_master WHERE name = 'zab_replica'").fetchone():
+        return None
+    row = sqlite_db.execute('SELECT modifiedSince FROM zab_replica WHERE schemaVersion = ?',
+                            (schema_version,)).fetchone()
+    return row['modifiedSince'] if row else None
+
+
+def adapt_row(table, row, use_webdav):
+    """Adatta una riga del centrale al client."""
+    if table == 'song':
+        # gli ascolti sono del singolo client
+        row.update(iTimesPlayed=0, lastplayed=None)
+        if use_webdav:
+            # nei path webdav Kodi salva codificato anche il nome del file
+            row['strFileName'] = db_scan.encode_string(row['strFileName'])
+    elif table in ('album', 'artist'):
+        # impostazioni dello scraper del centrale, che non vengono copiate, ed elenco delle immagini che ha trovato:
+        # quelle in uso sono in art, l'elenco peserebbe un terzo del db
+        row.update(idInfoSetting=0, strImage=None)
+    elif table == 'path' and use_webdav:
+        # l'hash dipende dal protocollo: quello del centrale vale solo per samba
+        row.update(strPath=db_scan.convert_from_smb_to_davs(row['strPath']), strHash=None)
+
+
+def download(gateway, stage, columns, modified_since, use_webdav, progress):
+    for table, names in columns.items():
+        stage.execute(f"CREATE TABLE {table} ({', '.join(names)})")
+    stage.execute('CREATE TABLE ids (entity, id, PRIMARY KEY (entity, id)) WITHOUT ROWID')
+    if modified_since:
+        # prima delle pagine: un id mancante sia in locale sia tra le modifiche indica un client disallineato
+        for entity in delta_entities:
+            ids = gateway.get(f'{entity}/ids')
+            if not ids:
+                raise ReplicaError(f'Il gateway non ha restituito {entity}')
+            stage.executemany('INSERT INTO ids VALUES (?, ?)', ((entity, central_id) for central_id in ids))
+    for index, entity in enumerate(entities):
+        progress.update(index * 90 // len(entities), message=f'Scarico {entity}')
+        for page in gateway.pages(entity, modified_since):
+            for table, rows in page.items():
+                # le art si copiano sempre tutte dalla loro entità: cambiano senza toccare dateModified
+                if table == 'art' and entity != 'arts':
+                    continue
+                placeholders = ', '.join('?' * len(columns[table]))
+                values = []
+                for row in rows:
+                    adapt_row(table, row, use_webdav)
+                    # nel db locale i testi vuoti diventano NULL
+                    values.append([None if row[name] == '' else row[name] for name in columns[table]])
+                stage.executemany(f'INSERT INTO {table} VALUES ({placeholders})', values)
+    required = ['path', 'genre', 'role'] + ([] if modified_since else ['song', 'album', 'artist'])
+    for table in required:
+        if not stage.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():
+            raise ReplicaError(f'Il gateway non ha restituito righe per {table}')
+    stage.execute('CREATE INDEX stage_song_path ON song (idPath, strFileName)')
+    stage.execute('CREATE INDEX stage_path ON path (strPath)')
+    stage.commit()
+
+
+def is_diverged(sqlite_db):
+    """True se in locale mancano elementi che il centrale non considera modificati."""
+    return any(sqlite_db.execute(f'''
+            SELECT 1 FROM stage.ids
+            WHERE entity = ?
+              AND id NOT IN (SELECT {id_col} FROM main.{table})
+              AND id NOT IN (SELECT {id_col} FROM stage.{table})
+            LIMIT 1''', (entity,)).fetchone()
+               for entity, (table, id_col) in entities.items() if entity in delta_entities)
+
+
+def keep_local_data(sqlite_db, full, use_webdav):
+    """Mette da parte ascolti e voti locali delle righe che verranno riscritte."""
+    sqlite_db.execute('CREATE TEMP TABLE kept_song (idSong INTEGER PRIMARY KEY, iTimesPlayed, lastplayed, userrating)')
+    sqlite_db.execute('CREATE TEMP TABLE kept_album (idAlbum INTEGER PRIMARY KEY, iUserrating)')
+    if full:
+        # gli id locali possono non essere quelli del centrale: i brani si riconoscono dal file, gli album dall'mbid
+        song_join = '''JOIN main.path old_path ON old_path.idPath = old.idPath
+                       JOIN stage.path new_path ON new_path.strPath = old_path.strPath
+                       JOIN stage.song new ON new.idPath = new_path.idPath AND new.strFileName = old.strFileName
+                           AND new.iStartOffset = old.iStartOffset'''
+        album_join = 'JOIN stage.album new ON new.strMusicBrainzAlbumID = old.strMusicBrainzAlbumID'
+    else:
+        song_join = 'JOIN stage.song new ON new.idSong = old.idSong'
+        album_join = 'JOIN stage.album new ON new.idAlbum = old.idAlbum'
+    sqlite_db.execute(f'''INSERT OR IGNORE INTO kept_song
+                          SELECT new.idSong, old.iTimesPlayed, old.lastplayed, old.userrating
+                          FROM main.song old {song_join}''')
+    sqlite_db.execute(f'''INSERT OR IGNORE INTO kept_album
+                          SELECT new.idAlbum, old.iUserrating FROM main.album old {album_join}''')
+    if use_webdav:
+        sqlite_db.execute('''
+                UPDATE stage.path SET strHash =
+                    (SELECT NULLIF(old.strHash, '') FROM main.path old WHERE old.strPath = path.strPath)''')
+
+
+def replace_rows(sqlite_db, columns, full):
+    owners = {table: (entity, id_col) for entity, (table, id_col) in entities.items() if entity in delta_entities}
+    owners.update({table: (entity, entities[entity][1]) for table, entity in children.items()})
+    for table, names in columns.items():
+        # art_id lo assegna il db locale: nessuno vi fa riferimento
+        names = ', '.join(name for name in names if name != 'art_id')
+        if table not in owners and not full:
+            # scaricate per intero: si toccano solo le righe diverse, per non riscrivere tutto a ogni replica
+            key = 'media_id, media_type, type' if table == 'art' else names.split(', ')[0]
+            sqlite_db.execute(f'''DELETE FROM main.{table} WHERE ({key}) IN (
+                                      SELECT {key} FROM (SELECT {names} FROM main.{table}
+                                                         EXCEPT SELECT {names} FROM stage.{table}))''')
+            sqlite_db.execute(f'''INSERT INTO main.{table} ({names})
+                                  SELECT {names} FROM stage.{table} EXCEPT SELECT {names} FROM main.{table}''')
+            continue
+        condition, params = '', ()
+        if table in owners and not full:
+            entity, id_col = owners[table]
+            condition = f'''WHERE {id_col} IN (SELECT {id_col} FROM stage.{entities[entity][0]})
+                               OR {id_col} NOT IN (SELECT id FROM stage.ids WHERE entity = ?)'''
+            params = (entity,)
+        sqlite_db.execute(f'DELETE FROM main.{table} {condition}', params)
+        sqlite_db.execute(f'INSERT INTO main.{table} ({names}) SELECT {names} FROM stage.{table}')
+
+
+def restore_local_data(sqlite_db):
+    sqlite_db.execute('''
+            UPDATE main.song SET (iTimesPlayed, lastplayed, userrating) =
+                (SELECT iTimesPlayed, lastplayed, userrating FROM kept_song WHERE kept_song.idSong = song.idSong)
+            WHERE idSong IN (SELECT idSong FROM kept_song)''')
+    sqlite_db.execute('''
+            UPDATE main.album SET iUserrating =
+                (SELECT iUserrating FROM kept_album WHERE kept_album.idAlbum = album.idAlbum)
+            WHERE idAlbum IN (SELECT idAlbum FROM kept_album)''')
+
+
+def apply_stage(sqlite_db, columns, full, use_webdav, state):
+    # attende fino a un minuto se Kodi sta scrivendo, poi blocca le altre scritture fino al commit
+    sqlite_db.execute('PRAGMA busy_timeout = 60000')
+    # come Kodi: 4096 pagine da 4 KB
+    sqlite_db.execute('PRAGMA cache_size = 4096')
+    sqlite_db.execute('BEGIN IMMEDIATE')
+    if xbmc.getCondVisibility('Library.IsScanningMusic'):
+        raise ReplicaError('Scansione locale in corso')
+    # i trigger di Kodi cancellerebbero a cascata i brani degli album riscritti e altererebbero dateModified.
+    # Il DDL di SQLite è transazionale: con un errore il rollback li ripristina
+    triggers = sqlite_db.execute("SELECT name, sql FROM main.sqlite_master WHERE type = 'trigger'").fetchall()
+    for trigger in triggers:
+        sqlite_db.execute(f"DROP TRIGGER main.{trigger['name']}")
+    keep_local_data(sqlite_db, full, use_webdav)
+    replace_rows(sqlite_db, columns, full)
+    restore_local_data(sqlite_db)
+    # le sorgenti sono quelle del client
+    sqlite_db.execute('DELETE FROM main.album_source')
+    sqlite_db.execute('''
+            INSERT OR IGNORE INTO main.album_source (idSource, idAlbum)
+            SELECT DISTINCT source_path.idSource, song.idAlbum
+            FROM main.path
+                     JOIN main.source_path ON INSTR(path.strPath, source_path.strPath) = 1
+                     JOIN main.song ON song.idPath = path.idPath''')
+    # date da cui Kodi e le skin capiscono che la libreria è cambiata
+    sqlite_db.execute('''UPDATE main.versiontagscan SET lastscanned = DATETIME('now'),
+                             artistlinksupdated = DATETIME('now'), genresupdated = DATETIME('now')''')
+    sqlite_db.execute('CREATE TABLE IF NOT EXISTS main.zab_replica (schemaVersion INTEGER, modifiedSince TEXT)')
+    sqlite_db.execute('DELETE FROM main.zab_replica')
+    sqlite_db.execute('INSERT INTO main.zab_replica VALUES (?, ?)',
+                      (state['schemaVersion'], state['nextModifiedSince']))
+    for trigger in triggers:
+        sqlite_db.execute(trigger['sql'])
+
+
+def count_local_only_songs(sqlite_db):
+    return sqlite_db.execute('''
+            SELECT COUNT(*)
+            FROM main.song old
+                     JOIN main.path old_path ON old_path.idPath = old.idPath
+            WHERE NOT EXISTS (SELECT 1
+                              FROM stage.path new_path
+                                       JOIN stage.song new ON new.idPath = new_path.idPath
+                              WHERE new_path.strPath = old_path.strPath
+                                AND new.strFileName = old.strFileName)''').fetchone()[0]
+
+
+def backup_local_db(sqlite_db, profile_path):
+    # sovrascritto a ogni copia completa
+    with closing(sqlite3.connect(os.path.join(profile_path, 'music-backup.db'))) as backup:
+        sqlite_db.backup(backup)
+
+
+def compact_local_db(full):
+    """Recupera lo spazio lasciato dalle righe riscritte, come fa Kodi dopo le scansioni."""
+    try:
+        with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
+            free_pages = sqlite_db.execute('PRAGMA freelist_count').fetchone()[0]
+            pages = sqlite_db.execute('PRAGMA page_count').fetchone()[0]
+        if full or free_pages > pages * max_free_ratio:
+            db_scan.compact_db(db_scan.music_db)
+    except sqlite3.Error as e:
+        # la replica è già salvata: se Kodi sta usando il db si compatterà la prossima volta
+        log(f'Compattazione rimandata: {e}', xbmc.LOGWARNING)
+
+
+def replicate(full, progress):
+    db_params = db_scan.get_db_params()
+    use_webdav = db_params.get('sourcetype') == 'webdav'
+    check_no_scan(db_params)
+    gateway = Gateway(db_params)
+    state = gateway.get('state')
+    local_db_name = os.path.basename(db_scan.get_db_path(db_scan.music_db))
+    if local_db_name != f"MyMusic{state['schemaVersion']}.db":
+        raise ReplicaError(f"Versioni diverse: centrale {state['schemaVersion']}, locale {local_db_name}")
+
+    tables = [table for table, _ in entities.values()] + list(children)
+    with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
+        modified_since = None if full else get_modified_since(sqlite_db, state['schemaVersion'])
+        columns = {table: [column['name'] for column in sqlite_db.execute(f'PRAGMA table_info({table})')]
+                   for table in tables}
+    full = not modified_since
+
+    profile_path = xbmcvfs.translatePath(addon.getAddonInfo('profile'))
+    xbmcvfs.mkdirs(profile_path)
+    stage_path = os.path.join(profile_path, 'stage.db')
+    if os.path.exists(stage_path):
+        os.remove(stage_path)
+    try:
+        # si scarica tutto prima di toccare il db musicale, che così resta bloccato solo per la copia finale
+        with closing(sqlite3.connect(stage_path)) as stage:
+            download(gateway, stage, columns, modified_since, use_webdav, progress)
+        check_no_scan(db_params)
+        progress.update(90, message='Aggiorno la libreria')
+        with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
+            sqlite_db.execute('ATTACH DATABASE ? AS stage', (stage_path,))
+            if not full and is_diverged(sqlite_db):
+                return False
+            if full:
+                local_only = count_local_only_songs(sqlite_db)
+                if local_only and not xbmcgui.Dialog().yesno(
+                        addon_name, f'{local_only} brani locali non risultano sul centrale e verranno tolti dalla '
+                                    f'libreria (i file non vengono toccati). Continuare?'):
+                    raise ReplicaError('Annullata')
+                backup_local_db(sqlite_db, profile_path)
+            apply_stage(sqlite_db, columns, full, use_webdav, state)
+        progress.update(95, message='Compatto il database')
+        compact_local_db(full)
+    finally:
+        if os.path.exists(stage_path):
+            os.remove(stage_path)
+    log(f"Replica {'completa' if full else 'differenziale'} terminata")
+    return True
+
+
+def main():
+    if home_window.getProperty(running_property):
+        log('Replica già in corso')
+        return
+    home_window.setProperty(running_property, 'true')
+    progress = xbmcgui.DialogProgressBG()
+    progress.create(addon_name, message='Contatto il server centrale')
+    try:
+        # RunAddon(script.library.replica,full) forza la copia completa
+        if not replicate('full' in sys.argv[1:], progress):
+            log('Libreria locale disallineata, eseguo una copia completa')
+            replicate(True, progress)
+        message = 'Libreria aggiornata'
+        xbmc.executebuiltin('Container.Refresh')
+    except (ReplicaError, requests.RequestException, sqlite3.Error) as e:
+        log(f'Replica non riuscita: {e}', xbmc.LOGERROR)
+        message = str(e) if isinstance(e, ReplicaError) else 'Replica non riuscita, dettagli nel log'
+    finally:
+        progress.close()
+        home_window.clearProperty(running_property)
+    xbmcgui.Dialog().notification(addon_name, message, addon.getAddonInfo('icon'))
+
+
+if __name__ == '__main__':
+    main()
