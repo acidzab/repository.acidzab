@@ -240,6 +240,8 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state):
     triggers = sqlite_db.execute("SELECT name, sql FROM main.sqlite_master WHERE type = 'trigger'").fetchall()
     for trigger in triggers:
         sqlite_db.execute(f"DROP TRIGGER main.{trigger['name']}")
+    # il relocate del centrale cambia i path ma non dateModified dei brani
+    sqlite_db.execute('CREATE TEMP TABLE new_path AS SELECT strPath FROM stage.path EXCEPT SELECT strPath FROM main.path')
     keep_local_data(sqlite_db, full, use_webdav)
     replace_rows(sqlite_db, columns, full)
     restore_local_data(sqlite_db)
@@ -279,7 +281,8 @@ def get_changed_paths(sqlite_db):
             FROM main.song
                      JOIN main.path ON path.idPath = song.idPath
             WHERE song.idSong IN (SELECT idSong FROM stage.song)
-               OR song.idAlbum IN (SELECT idAlbum FROM stage.album)''')]
+               OR song.idAlbum IN (SELECT idAlbum FROM stage.album)
+               OR path.strPath IN (SELECT strPath FROM new_path)''')]
 
 
 def count_songs(sqlite_db):
