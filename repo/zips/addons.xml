@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="context.music.downloader" name="Downloader" version="1.2.4" provider-name="AcidZab">
+<addons><addon id="context.music.downloader" name="Downloader" version="1.2.5" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
     </requires>
     <extension point="kodi.context.item" library="addon.py">
         <item>
@@ -22,10 +22,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="context.playlist.manager" name="Playlist Manager" version="1.0.10" provider-name="AcidZab">
+</addon><addon id="context.playlist.manager" name="Playlist Manager" version="1.0.11" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
     </requires>
     <extension point="kodi.context.item">
         <menu id="kodi.core.main">
@@ -100,10 +100,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.file.viewer" name="File Viewer" version="1.5.10" provider-name="AcidZab">
+</addon><addon id="script.file.viewer" name="File Viewer" version="1.5.11" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -139,10 +139,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.label.preloader" name="Label Preloader" version="3.3.8" provider-name="AcidZab">
+</addon><addon id="script.label.preloader" name="Label Preloader" version="3.3.9" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.11" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -156,10 +156,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.library.initzializer" name="Library Installer" version="1.3.0" provider-name="AcidZab">
+</addon><addon id="script.library.initzializer" name="Library Installer" version="1.3.1" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
         <import addon="script.library.replica" version="1.0.2" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
@@ -174,11 +174,11 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.library.replica" name="Library Replica" version="1.0.5" provider-name="AcidZab">
+</addon><addon id="script.library.replica" name="Library Replica" version="1.0.6" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.requests" version="2.31.0" />
-        <import addon="script.module.zab.commons" version="1.0.11" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
         <import addon="script.texture.refresh" version="3.3.13" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
@@ -217,10 +217,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.music.art.preloader" name="Music Library Texture Cache Preloader" version="3.3.5" provider-name="AcidZab">
+</addon><addon id="script.music.art.preloader" name="Music Library Texture Cache Preloader" version="3.3.6" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.11" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -234,10 +234,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.texture.cache.cleaner" name="Texture Cache Cleaner" version="1.2.8" provider-name="AcidZab">
+</addon><addon id="script.texture.cache.cleaner" name="Texture Cache Cleaner" version="1.2.9" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
@@ -251,10 +251,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.texture.refresh" name="Texture Refresher" version="3.3.13" provider-name="AcidZab">
+</addon><addon id="script.texture.refresh" name="Texture Refresher" version="3.3.14" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.11" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
         <import addon="script.file.viewer" version="1.5.9" />
         <import addon="script.music.art.preloader" version="3.3.5" />
         <import addon="script.texture.cache.cleaner" version="1.2.8" />
@@ -274,10 +274,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="service.autoexec.library.sync" name="Library Sync" version="1.2.0" provider-name="AcidZab">
+</addon><addon id="service.autoexec.library.sync" name="Library Sync" version="1.2.1" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
         <import addon="script.library.replica" version="1.0.1" />
     </requires>
     <extension point="xbmc.service" library="autoexec.py" />
@@ -293,10 +293,10 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="service.scan.checker" name="Scanner Checker" version="3.5.5" provider-name="AcidZab">
+</addon><addon id="service.scan.checker" name="Scanner Checker" version="3.5.6" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
-        <import addon="script.module.zab.commons" version="1.0.10" />
+        <import addon="script.module.zab.commons" version="1.0.12" />
         <import addon="script.library.replica" version="1.0.3" />
         <import addon="script.module.websocket" version="1.6.4" />
     </requires>
