@@ -134,30 +134,6 @@ def execute_from_central_kodi_webserver(db_params, payload):
     return response.json()
 
 
-def execute_from_db_gateway(db_params, api_path, http_verb, payload=None, query_params=None):
-    headers = {
-        'content-type': 'application/json;'
-    }
-    db_gateway_host = db_params.get('dbgateway')
-    db_gateway_user = db_params.get('dbgatewayuser')
-    db_gateway_password = db_params.get('dbgatewaypass')
-    basic_auth = auth.HTTPBasicAuth(db_gateway_user, db_gateway_password)
-    api_to_call = f'{db_gateway_host}{api_path}'
-    if http_verb == 'GET':
-        response = requests.get(api_to_call, headers=headers, auth=basic_auth, params=query_params)
-        response.raise_for_status()
-        return response.json()
-    elif http_verb == 'POST':
-        response = requests.post(api_to_call, headers=headers, json=payload, auth=basic_auth, params=query_params)
-        response.raise_for_status()
-        return response.json()
-    elif http_verb == 'DELETE':
-        response = requests.delete(api_to_call, headers=headers, json=payload, auth=basic_auth, params=query_params)
-        response.raise_for_status()
-        return response.json()
-    return None
-
-
 # --- Gateway OpenSubsonic (playlist centrali) ---
 # centralplaylist: abilita le playlist centrali,
 # centralplaylisthost: indirizzo del gateway (es. http://host:4040),
