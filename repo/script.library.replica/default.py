@@ -15,6 +15,7 @@ import db_scan
 
 addon = xbmcaddon.Addon()
 addon_name = addon.getAddonInfo('name')
+addon_id = addon.getAddonInfo('id')
 home_window = xbmcgui.Window(10000)
 running_property = 'script.library.replica.running'
 page_size = 1000
@@ -394,11 +395,18 @@ def replicate(full, refresh_all, progress):
     return True
 
 
+def notify_result(success):
+    # library installer attende questa notifica senza timeout: va inviata anche in caso di errore
+    xbmc.executebuiltin(f"NotifyAll({addon_id}, {'OnReplicaFinished' if success else 'OnReplicaFailed'})")
+
+
 def main():
     if home_window.getProperty(running_property):
         log('Replica già in corso')
+        notify_result(False)
         return
     home_window.setProperty(running_property, 'true')
+    success = False
     progress = xbmcgui.DialogProgressBG()
     progress.create(addon_name, message='Contatto il server centrale')
     try:
@@ -408,6 +416,7 @@ def main():
         if not replicate('full' in sys.argv[1:], refresh_all, progress):
             log('Libreria locale disallineata, eseguo una copia completa')
             replicate(True, refresh_all, progress)
+        success = True
         message = 'Libreria aggiornata'
         xbmc.executebuiltin('Container.Refresh')
     except (ReplicaError, requests.RequestException, sqlite3.Error) as e:
@@ -416,6 +425,7 @@ def main():
     finally:
         progress.close()
         home_window.clearProperty(running_property)
+        notify_result(success)
     xbmcgui.Dialog().notification(addon_name, message, addon.getAddonInfo('icon'))
 
 

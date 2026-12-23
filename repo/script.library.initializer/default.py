@@ -4,74 +4,32 @@ import xbmcaddon
 import xbmcgui
 
 
-class ScanMonitor(xbmc.Monitor):
+class ReplicaMonitor(xbmc.Monitor):
     def __init__(self):
-        super(ScanMonitor, self).__init__()
-        self.scan_finished = False
+        super(ReplicaMonitor, self).__init__()
+        self.replica_failed = False
+        self.replica_finished = False
+        self.refresh_finished = False
 
     def onNotification(self, sender, method, data):
-        if sender == 'script.scanner.trigger' and method == 'Other.OnScanAndAlignFinished':
-            self.scan_finished = True
+        if sender == 'script.library.replica' and method == 'Other.OnReplicaFinished':
+            self.replica_finished = True
+        elif sender == 'script.library.replica' and method == 'Other.OnReplicaFailed':
+            self.replica_failed = True
+        elif sender == 'script.texture.refresh' and method == 'Other.OnTextureRefreshed':
+            self.refresh_finished = True
 
-    def wait_for_scan(self):
-        """Attende il completamento della scansione"""
-        while not self.scan_finished and not self.abortRequested():
+    def wait_for_replica(self):
+        """Attende la replica e poi copertine e voci della libreria. True se è andato tutto a buon fine"""
+        while not self.abortRequested() and not self.replica_failed:
+            if self.replica_finished and self.refresh_finished:
+                return True
             self.waitForAbort(0.5)  # controlla ogni 500ms
-        return not self.abortRequested()
-
-    def reset(self):
-        """Reset per la prossima scansione"""
-        self.scan_finished = False
+        return False
 
 
 def log(msg):
     xbmc.log(str(msg), xbmc.LOGDEBUG)
-
-
-def execute_addon_with_builtin(addon_id, params=None):
-    builtin_cmd = f'RunAddon({addon_id},{params})' if params else f'RunAddon({addon_id})'
-    xbmc.executebuiltin(builtin_cmd, True)
-
-
-def get_paths_for_init(db_params):
-    query = '''
-            WITH matched_sources AS (SELECT s.strMultipath
-                                     FROM source s
-                                              JOIN path p ON s.strMultipath = p.strPath),
-
-                 orphan_paths AS (SELECT DISTINCT p.strPath
-                                  FROM path p
-                                           JOIN source s ON INSTR(p.strPath, s.strMultipath) = 1
-                                  WHERE s.strMultipath NOT IN (SELECT strMultipath FROM matched_sources)
-                                    AND p.strPath NOT IN (SELECT strMultipath FROM matched_sources)),
-
-                 ranked AS (SELECT p.strPath, 1 AS priority
-                            FROM source s
-                                     JOIN path p ON s.strMultipath = p.strPath
-
-                            UNION ALL
-
-                            SELECT o.strPath, 2 AS priority
-                            FROM orphan_paths o
-                            WHERE NOT EXISTS (SELECT 1
-                                              FROM orphan_paths ancestor
-                                              WHERE INSTR(o.strPath, ancestor.strPath) = 1
-                                                AND ancestor.strPath != o.strPath))
-
-            SELECT strPath
-            FROM ranked
-            ORDER BY priority, strPath'''
-    use_webdav = db_params.get('sourcetype') == 'webdav'
-    results = db_scan.execute_from_db_gateway(db_params, '/kodi-clients/library-installer-paths', 'GET')
-    central_results = [result.get('strPath') for result in results]
-    local_results = db_scan.connect_and_execute_to_local_db(db_scan.music_db, query)
-    local_results = {result['strPath'] for result in local_results}
-    paths_to_scan = []
-    for path in central_results:
-        path_to_check = path if not use_webdav else db_scan.convert_from_smb_to_davs(path)
-        if path_to_check not in local_results:
-            paths_to_scan.append(path)
-    return paths_to_scan
 
 
 def init_library():
@@ -79,17 +37,15 @@ def init_library():
     log(addon_name)
     # operazione da fare una tantum pre installazione (impostazione della journal mode di sqlite a WAL)
     db_scan.configure_local_dbs()
-    db_params = db_scan.get_db_params()
-    paths_to_scan = get_paths_for_init(db_params)
-    if paths_to_scan:
-        monitor = ScanMonitor()
-        for path_to_scan in paths_to_scan:
-            monitor.reset()
-            params = db_scan.encode_string(f'?path={path_to_scan};mode=scan', safe_chars='()!')
-            execute_addon_with_builtin('script.scanner.trigger', params)
-            if monitor.wait_for_scan():
-                xbmc.log(f"Inizializzazione completata per: {path_to_scan}", xbmc.LOGINFO)
-    xbmcgui.Dialog().ok(addon_name, f'Inizializzazione libreria completata con successo. Installare Library Sync dal AcidZab Repository per completare l\'installazione')
+    monitor = ReplicaMonitor()
+    # con init copertine e voci della libreria vengono allineate anche se la replica era già stata fatta
+    xbmc.executebuiltin('RunAddon(script.library.replica,init)', True)
+    if monitor.wait_for_replica():
+        xbmc.log('Inizializzazione completata', xbmc.LOGINFO)
+        xbmcgui.Dialog().ok(addon_name, 'Inizializzazione libreria completata con successo. Installare Library Sync dal AcidZab Repository per completare l\'installazione')
+    elif not monitor.abortRequested():
+        xbmcgui.Dialog().ok(addon_name, 'Inizializzazione libreria non riuscita: il motivo è nel log di Kodi alla voce Library Replica. Risolvere e riavviare Library Installer')
+
 
 if __name__ == "__main__":
     init_library()
