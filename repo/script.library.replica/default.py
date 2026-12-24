@@ -1,6 +1,7 @@
 import os
 import sqlite3
 import sys
+import zlib
 from contextlib import closing
 
 import requests
@@ -19,6 +20,8 @@ addon_id = addon.getAddonInfo('id')
 home_window = xbmcgui.Window(10000)
 running_property = 'script.library.replica.running'
 page_size = 1000
+# ampiezza in media_id dei blocchi con cui si confrontano le art
+art_block_size = 1000
 # quota di pagine vuote oltre la quale conviene compattare il db dopo una replica differenziale
 max_free_ratio = 0.1
 # oltre questa soglia si riallineano viste, copertine e voci di tutta la libreria invece che delle singole cartelle
@@ -115,6 +118,40 @@ def get_checksums(gateway, use_webdav, db_params):
     return checksums
 
 
+def get_local_art_checksums(sqlite_db):
+    """Stessa somma di replica_art_checksums.sql del gateway."""
+    sqlite_db.create_function('CRC32', 1, lambda text: zlib.crc32(text.encode()))
+    return {(row['media_type'], row['block']): row['checksum'] for row in sqlite_db.execute(f'''
+            SELECT media_type, media_id / {art_block_size} AS block,
+                   SUM(CRC32(media_id || '|' || type || '|' || COALESCE(url, ''))) AS checksum
+            FROM art
+            GROUP BY media_type, block''')}
+
+
+def download_changed_arts(gateway, stage, columns, local_checksums):
+    """Scarica solo i blocchi di art diversi da quelli locali: gli altri li aggiunge add_unchanged_arts."""
+    central_checksums = {(row['media_type'], row['block']): row['checksum']
+                         for row in gateway.get('arts/checksums', block_size=art_block_size)}
+    if not central_checksums:
+        raise ReplicaError('Il gateway non ha restituito arts')
+    stage.execute('CREATE TABLE art_block (media_type, block)')
+    for media_type, block in sorted(central_checksums.keys() | local_checksums.keys()):
+        if central_checksums.get((media_type, block)) == local_checksums.get((media_type, block)):
+            continue
+        stage.execute('INSERT INTO art_block VALUES (?, ?)', (media_type, block))
+        if (media_type, block) in central_checksums:
+            insert_rows(stage, columns, 'art', gateway.get('arts/block', media_type=media_type, block=block,
+                                                           block_size=art_block_size))
+
+
+def add_unchanged_arts(sqlite_db, columns):
+    names = ', '.join(columns['art'])
+    sqlite_db.execute(f'''INSERT INTO stage.art ({names})
+                          SELECT {names} FROM main.art
+                          WHERE (media_type, media_id / {art_block_size}) NOT IN (
+                              SELECT media_type, block FROM stage.art_block)''')
+
+
 def adapt_row(table, row, use_webdav, db_params):
     """Adatta una riga del centrale al client."""
     if table == 'song':
@@ -132,7 +169,15 @@ def adapt_row(table, row, use_webdav, db_params):
         row.update(strPath=db_scan.convert_from_smb_to_davs(row['strPath'], db_params), strHash=None)
 
 
-def download(gateway, stage, columns, modified_since, saved_checksums, use_webdav, db_params, progress):
+def insert_rows(stage, columns, table, rows):
+    placeholders = ', '.join('?' * len(columns[table]))
+    # nel db locale i testi vuoti diventano NULL
+    stage.executemany(f'INSERT INTO {table} VALUES ({placeholders})',
+                      [[None if row[name] == '' else row[name] for name in columns[table]] for row in rows])
+
+
+def download(gateway, stage, columns, modified_since, saved_checksums, local_art_checksums, use_webdav, db_params,
+             progress):
     """Restituisce i checksum di art e path; quelle uguali a saved_checksums non vengono scaricate."""
     checksums = {}
     for table, names in columns.items():
@@ -153,18 +198,17 @@ def download(gateway, stage, columns, modified_since, saved_checksums, use_webda
         table = entities[entity][0]
         if table in checksums and checksums[table] == saved_checksums.get(table):
             continue
+        if entity == 'arts' and modified_since:
+            download_changed_arts(gateway, stage, columns, local_art_checksums)
+            continue
         for page in gateway.pages(entity, modified_since):
             for table, rows in page.items():
-                # le art si copiano sempre tutte dalla loro entità: cambiano senza toccare dateModified
+                # le art si copiano dalla loro entità: possono cambiare senza toccare dateModified
                 if table == 'art' and entity != 'arts':
                     continue
-                placeholders = ', '.join('?' * len(columns[table]))
-                values = []
                 for row in rows:
                     adapt_row(table, row, use_webdav, db_params)
-                    # nel db locale i testi vuoti diventano NULL
-                    values.append([None if row[name] == '' else row[name] for name in columns[table]])
-                stage.executemany(f'INSERT INTO {table} VALUES ({placeholders})', values)
+                insert_rows(stage, columns, table, rows)
     required = ['genre', 'role'] + ([] if modified_since else ['song', 'album', 'artist'])
     if checksums['path'] != saved_checksums.get('path'):
         required.append('path')
@@ -284,6 +328,8 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state, checksums):
     sqlite_db.execute('CREATE TEMP TABLE new_path AS SELECT strPath FROM stage.path EXCEPT SELECT strPath FROM main.path')
     keep_local_data(sqlite_db, full, use_webdav)
     if not full:
+        if 'art' in columns:
+            add_unchanged_arts(sqlite_db, columns)
         keep_old_rows(sqlite_db, columns)
     replace_rows(sqlite_db, columns, full)
     restore_local_data(sqlite_db)
@@ -425,6 +471,7 @@ def replicate(full, refresh_all, central_paths, progress):
         saved_state = {} if full else get_saved_state(sqlite_db, state['schemaVersion'])
         columns = {table: [column['name'] for column in sqlite_db.execute(f'PRAGMA table_info({table})')]
                    for table in tables}
+        local_art_checksums = get_local_art_checksums(sqlite_db)
     modified_since = saved_state.get('modifiedSince')
     full = not modified_since
     # la copia completa e l'allineamento di una cartella riscaricano tutto, così correggono anche le differenze locali.
@@ -439,8 +486,8 @@ def replicate(full, refresh_all, central_paths, progress):
     try:
         # si scarica tutto prima di toccare il db musicale, che così resta bloccato solo per la copia finale
         with closing(sqlite3.connect(stage_path)) as stage:
-            checksums = download(gateway, stage, columns, modified_since, saved_checksums, use_webdav, db_params,
-                                 progress)
+            checksums = download(gateway, stage, columns, modified_since, saved_checksums, local_art_checksums,
+                                 use_webdav, db_params, progress)
         # le tabelle non scaricate sono vuote nello stage: vanno lasciate come sono
         columns = {table: names for table, names in columns.items()
                    if table not in checksums or checksums[table] != saved_checksums.get(table)}
