@@ -464,26 +464,20 @@ def get_top100_path(content):
 
 def force_music_library_views(sources):
     select_query = 'SELECT path FROM view WHERE window = 10502 AND skin = ?'
-    # sui record esistenti cambio solo la vista: l'ordinamento scelto dall'utente resta
-    update_view_query = 'UPDATE view SET viewMode = ? WHERE window = 10502 AND skin = ? AND path = ?'
-    update_sort_query = 'UPDATE view SET sortMethod = 42, sortOrder = 2 WHERE window = 10502 AND skin = ? AND path = ?'
-    top100_albums_path = get_top100_path('albums')
-    top100_songs_path = get_top100_path('songs')
     # (vista, sortMethod, sortOrder) per path; con sortMethod e sortOrder a 0 Kodi usa l'ordinamento predefinito del nodo
     views = {path: (66036, 0, 0) for path in music_library_paths}  # 500 = miniature
-    views.update({path: (66037, 0, 0) for path in extended_thumbs_paths + [top100_albums_path]})  # 501 = miniature estese
-    views[top100_songs_path] = (66042, 0, 0)  # 506 = info media
+    views.update({path: (66037, 0, 0) for path in extended_thumbs_paths})  # 501 = miniature estese
+    # top 100: 42 = numero di riproduzioni, 2 = decrescente
+    views[get_top100_path('albums')] = (66037, 42, 2)
+    views[get_top100_path('songs')] = (66042, 42, 2)  # 506 = info media
     # elenco artisti di ogni sorgente: 512 = info media artisti, ordinati per artista crescente
     views.update({f"musicdb://sources/{source['sourceid']}/?sourceid={source['sourceid']}": (66048, 10, 1)
                   for source in sources})
     with db_scan.open_local_db(db_scan.view_modes_db) as sqlite_db:
         existing_paths = {path for (path,) in db_scan.execute_on_db(sqlite_db, select_query, (confluence_skin_dir,))}
+        # inserisco solo i record mancanti: vista e ordinamento di quelli già presenti restano invariati
         for path, (view_mode, sort_method, sort_order) in views.items():
             add_new_view_record(sqlite_db, path, view_mode, sort_method, existing_paths, confluence_skin_dir, sort_order)
-            db_scan.execute_on_db(sqlite_db, update_view_query, (view_mode, confluence_skin_dir, path))
-        for path in (top100_albums_path, top100_songs_path):
-            # 42 = numero di riproduzioni, 2 = decrescente
-            db_scan.execute_on_db(sqlite_db, update_sort_query, (confluence_skin_dir, path))
 
 
 def switch_to_thumb_view_for_files():
