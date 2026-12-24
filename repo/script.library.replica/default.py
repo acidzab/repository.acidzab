@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import sys
@@ -20,8 +21,8 @@ addon_id = addon.getAddonInfo('id')
 home_window = xbmcgui.Window(10000)
 running_property = 'script.library.replica.running'
 page_size = 1000
-# ampiezza in media_id dei blocchi con cui si confrontano le art
-art_block_size = 1000
+# ampiezza in id dei blocchi con cui si confrontano art e path
+block_size = 1000
 # quota di pagine vuote oltre la quale conviene compattare il db dopo una replica differenziale
 max_free_ratio = 0.1
 # oltre questa soglia si riallineano viste, copertine e voci di tutta la libreria invece che delle singole cartelle
@@ -122,16 +123,16 @@ def get_local_art_checksums(sqlite_db):
     """Stessa somma di replica_art_checksums.sql del gateway."""
     sqlite_db.create_function('CRC32', 1, lambda text: zlib.crc32(text.encode()))
     return {(row['media_type'], row['block']): row['checksum'] for row in sqlite_db.execute(f'''
-            SELECT media_type, media_id / {art_block_size} AS block,
+            SELECT media_type, media_id / {block_size} AS block,
                    SUM(CRC32(media_id || '|' || type || '|' || COALESCE(url, ''))) AS checksum
             FROM art
             GROUP BY media_type, block''')}
 
 
 def download_changed_arts(gateway, stage, columns, local_checksums):
-    """Scarica solo i blocchi di art diversi da quelli locali: gli altri li aggiunge add_unchanged_arts."""
+    """Scarica solo i blocchi di art diversi da quelli locali: gli altri li aggiunge add_unchanged_blocks."""
     central_checksums = {(row['media_type'], row['block']): row['checksum']
-                         for row in gateway.get('arts/checksums', block_size=art_block_size)}
+                         for row in gateway.get('arts/checksums', block_size=block_size)}
     if not central_checksums:
         raise ReplicaError('Il gateway non ha restituito arts')
     stage.execute('CREATE TABLE art_block (media_type, block)')
@@ -141,15 +142,46 @@ def download_changed_arts(gateway, stage, columns, local_checksums):
         stage.execute('INSERT INTO art_block VALUES (?, ?)', (media_type, block))
         if (media_type, block) in central_checksums:
             insert_rows(stage, columns, 'art', gateway.get('arts/block', media_type=media_type, block=block,
-                                                           block_size=art_block_size))
+                                                           block_size=block_size))
 
 
-def add_unchanged_arts(sqlite_db, columns):
-    names = ', '.join(columns['art'])
-    sqlite_db.execute(f'''INSERT INTO stage.art ({names})
-                          SELECT {names} FROM main.art
-                          WHERE (media_type, media_id / {art_block_size}) NOT IN (
-                              SELECT media_type, block FROM stage.art_block)''')
+def get_path_blocks(gateway, use_webdav, db_params):
+    checksums = {str(row['block']): row['checksum']
+                 for row in gateway.get('paths/checksums', block_size=block_size)}
+    if not checksums:
+        raise ReplicaError('Il gateway non ha restituito paths')
+    # su webdav i path salvati dipendono anche dalle sorgenti
+    sources = [db_params.get('sambasource'), db_params.get('webdavsource')] if use_webdav else []
+    return {'sources': sources, 'checksums': checksums}
+
+
+def download_changed_paths(gateway, stage, columns, blocks, saved_blocks, use_webdav, db_params):
+    """
+    Scarica solo i blocchi di path cambiati sul centrale: gli altri li aggiunge add_unchanged_blocks.
+    Si confrontano i checksum salvati e non i path locali, che su webdav sono diversi da quelli del centrale.
+    """
+    stage.execute('CREATE TABLE path_block (block)')
+    central_checksums, saved_checksums = blocks['checksums'], saved_blocks['checksums']
+    for block in central_checksums.keys() | saved_checksums.keys():
+        if central_checksums.get(block) == saved_checksums.get(block):
+            continue
+        stage.execute('INSERT INTO path_block VALUES (?)', (int(block),))
+        if block in central_checksums:
+            rows = gateway.get('paths/block', block=block, block_size=block_size)
+            for row in rows:
+                adapt_row('path', row, use_webdav, db_params)
+            insert_rows(stage, columns, 'path', rows)
+
+
+def add_unchanged_blocks(sqlite_db, columns):
+    """Completa art e path scaricate a blocchi con le righe locali dei blocchi non cambiati."""
+    for table, key, block_key in (('art', f'media_type, media_id / {block_size}', 'media_type, block'),
+                                  ('path', f'idPath / {block_size}', 'block')):
+        if sqlite_db.execute('SELECT 1 FROM stage.sqlite_master WHERE name = ?', (f'{table}_block',)).fetchone():
+            names = ', '.join(columns[table])
+            sqlite_db.execute(f'''INSERT INTO stage.{table} ({names})
+                                  SELECT {names} FROM main.{table}
+                                  WHERE ({key}) NOT IN (SELECT {block_key} FROM stage.{table}_block)''')
 
 
 def adapt_row(table, row, use_webdav, db_params):
@@ -197,7 +229,16 @@ def download(gateway, stage, columns, modified_since, saved_checksums, local_art
             checksums = get_checksums(gateway, use_webdav, db_params)
         table = entities[entity][0]
         if table in checksums and checksums[table] == saved_checksums.get(table):
+            if table == 'path':
+                checksums['pathBlocks'] = saved_checksums.get('pathBlocks')
             continue
+        if entity == 'paths':
+            blocks = get_path_blocks(gateway, use_webdav, db_params)
+            checksums['pathBlocks'] = json.dumps(blocks)
+            saved_blocks = json.loads(saved_checksums.get('pathBlocks') or '{}')
+            if saved_blocks.get('sources') == blocks['sources']:
+                download_changed_paths(gateway, stage, columns, blocks, saved_blocks, use_webdav, db_params)
+                continue
         if entity == 'arts' and modified_since:
             download_changed_arts(gateway, stage, columns, local_art_checksums)
             continue
@@ -210,8 +251,6 @@ def download(gateway, stage, columns, modified_since, saved_checksums, local_art
                     adapt_row(table, row, use_webdav, db_params)
                 insert_rows(stage, columns, table, rows)
     required = ['genre', 'role'] + ([] if modified_since else ['song', 'album', 'artist'])
-    if checksums['path'] != saved_checksums.get('path'):
-        required.append('path')
     for table in required:
         if not stage.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():
             raise ReplicaError(f'Il gateway non ha restituito righe per {table}')
@@ -324,12 +363,11 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state, checksums):
     triggers = sqlite_db.execute("SELECT name, sql FROM main.sqlite_master WHERE type = 'trigger'").fetchall()
     for trigger in triggers:
         sqlite_db.execute(f"DROP TRIGGER main.{trigger['name']}")
+    add_unchanged_blocks(sqlite_db, columns)
     # il relocate del centrale cambia i path ma non dateModified dei brani
     sqlite_db.execute('CREATE TEMP TABLE new_path AS SELECT strPath FROM stage.path EXCEPT SELECT strPath FROM main.path')
     keep_local_data(sqlite_db, full, use_webdav)
     if not full:
-        if 'art' in columns:
-            add_unchanged_arts(sqlite_db, columns)
         keep_old_rows(sqlite_db, columns)
     replace_rows(sqlite_db, columns, full)
     restore_local_data(sqlite_db)
@@ -359,9 +397,11 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state, checksums):
                              artistlinksupdated = DATETIME('now'), genresupdated = DATETIME('now')''')
     # ricreata ogni volta: le versioni precedenti dell'addon non avevano i checksum
     sqlite_db.execute('DROP TABLE IF EXISTS main.zab_replica')
-    sqlite_db.execute('CREATE TABLE main.zab_replica (schemaVersion INTEGER, modifiedSince TEXT, art TEXT, path TEXT)')
-    sqlite_db.execute('INSERT INTO main.zab_replica VALUES (?, ?, ?, ?)',
-                      (state['schemaVersion'], state['nextModifiedSince'], checksums['art'], checksums['path']))
+    sqlite_db.execute('CREATE TABLE main.zab_replica (schemaVersion INTEGER, modifiedSince TEXT, art TEXT, path TEXT, '
+                      'pathBlocks TEXT)')
+    sqlite_db.execute('INSERT INTO main.zab_replica VALUES (?, ?, ?, ?, ?)',
+                      (state['schemaVersion'], state['nextModifiedSince'], checksums['art'], checksums['path'],
+                       checksums['pathBlocks']))
     for trigger in triggers:
         sqlite_db.execute(trigger['sql'])
 
