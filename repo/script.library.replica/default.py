@@ -385,8 +385,9 @@ def replicate(full, refresh_all, central_paths, progress):
                    for table in tables}
     modified_since = saved_state.get('modifiedSince')
     full = not modified_since
-    # gli allineamenti richiesti esplicitamente riscaricano tutto, così correggono anche eventuali differenze locali
-    saved_checksums = {} if full or refresh_all or central_paths else saved_state
+    # la copia completa e l'allineamento di una cartella riscaricano tutto, così correggono anche le differenze locali.
+    # Con init no: è la modalità usata a ogni avvio di Kodi
+    saved_checksums = {} if full or central_paths else saved_state
 
     profile_path = xbmcvfs.translatePath(addon.getAddonInfo('profile'))
     xbmcvfs.mkdirs(profile_path)
