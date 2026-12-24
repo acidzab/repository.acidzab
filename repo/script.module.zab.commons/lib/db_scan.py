@@ -23,8 +23,9 @@ def log(msg):
     xbmc.log(str(msg), xbmc.LOGDEBUG)
 
 
-def convert_from_davs_to_smb(davs_path):
-    db_params = get_db_params()
+def convert_from_davs_to_smb(davs_path, db_params=None):
+    # chi converte molti path passa le impostazioni già lette, per non riaprire il file ogni volta
+    db_params = db_params or get_db_params()
     smb_source_base = db_params.get('sambasource')
     webdav_source_base = db_params.get('webdavsource')
     unquoted_davs = unquote(davs_path)
@@ -78,8 +79,8 @@ def to_kodi_image_url(file_path, special_type=''):
     return f'image://{user}{kodi_url_encode(file_path)}/'
 
 
-def convert_from_smb_to_davs(smb_path):
-    db_params = get_db_params()
+def convert_from_smb_to_davs(smb_path, db_params=None):
+    db_params = db_params or get_db_params()
     smb_source_base = db_params.get('sambasource')
     webdav_source_base = db_params.get('webdavsource')
     # fuori dalla sorgente samba (o già webdav) il path resta com'è invece di finire codificato sotto la base dav
@@ -129,7 +130,7 @@ def execute_from_central_kodi_webserver(db_params, payload):
     central_kodi_server_password = db_params.get('rpcserverpass')
     basic_auth = auth.HTTPBasicAuth(central_kodi_server_user, central_kodi_server_password)
     kodi_instance = f'{central_kodi_host}'
-    response = requests.post(kodi_instance, headers=headers, json=payload, auth=basic_auth)
+    response = requests.post(kodi_instance, headers=headers, json=payload, auth=basic_auth, timeout=(15, 120))
     response.raise_for_status()
     return response.json()
 

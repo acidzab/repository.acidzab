@@ -174,11 +174,11 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.library.replica" name="Library Replica" version="1.0.7" provider-name="AcidZab">
+</addon><addon id="script.library.replica" name="Library Replica" version="1.0.8" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.requests" version="2.31.0" />
-        <import addon="script.module.zab.commons" version="1.0.12" />
+        <import addon="script.module.zab.commons" version="1.0.13" />
         <import addon="script.texture.refresh" version="3.3.13" />
     </requires>
     <extension point="xbmc.python.script" library="default.py">
@@ -201,7 +201,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.module.zab.commons" name="Zab Commons Utils" version="1.0.12" provider-name="AcidZab">
+</addon><addon id="script.module.zab.commons" name="Zab Commons Utils" version="1.0.13" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.requests" version="2.31.0" />

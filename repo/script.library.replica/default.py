@@ -95,16 +95,23 @@ def check_no_scan(db_params):
         raise ReplicaError('Scansione in corso sul Kodi centrale')
 
 
-def get_modified_since(sqlite_db, schema_version):
+def get_saved_state(sqlite_db, schema_version):
     # lo stato sta nel db musicale: se il db viene ricreato sparisce con lui e si riparte da una copia completa
     if not sqlite_db.execute("SELECT 1 FROM sqlite_master WHERE name = 'zab_replica'").fetchone():
-        return None
-    row = sqlite_db.execute('SELECT modifiedSince FROM zab_replica WHERE schemaVersion = ?',
-                            (schema_version,)).fetchone()
-    return row['modifiedSince'] if row else None
+        return {}
+    row = sqlite_db.execute('SELECT * FROM zab_replica WHERE schemaVersion = ?', (schema_version,)).fetchone()
+    return dict(row) if row else {}
 
 
-def adapt_row(table, row, use_webdav):
+def get_checksums(gateway, use_webdav, db_params):
+    checksums = {table: str(checksum) for table, checksum in gateway.get('checksums').items()}
+    if use_webdav:
+        # i path salvati dipendono anche dalle sorgenti: se cambiano vanno riscaricati
+        checksums['path'] += f" {db_params.get('sambasource')} {db_params.get('webdavsource')}"
+    return checksums
+
+
+def adapt_row(table, row, use_webdav, db_params):
     """Adatta una riga del centrale al client."""
     if table == 'song':
         # gli ascolti sono del singolo client
@@ -118,10 +125,12 @@ def adapt_row(table, row, use_webdav):
         row.update(idInfoSetting=0, strImage=None)
     elif table == 'path' and use_webdav:
         # l'hash dipende dal protocollo: quello del centrale vale solo per samba
-        row.update(strPath=db_scan.convert_from_smb_to_davs(row['strPath']), strHash=None)
+        row.update(strPath=db_scan.convert_from_smb_to_davs(row['strPath'], db_params), strHash=None)
 
 
-def download(gateway, stage, columns, modified_since, use_webdav, progress):
+def download(gateway, stage, columns, modified_since, saved_checksums, use_webdav, db_params, progress):
+    """Restituisce i checksum di art e path; quelle uguali a saved_checksums non vengono scaricate."""
+    checksums = {}
     for table, names in columns.items():
         stage.execute(f"CREATE TABLE {table} ({', '.join(names)})")
     stage.execute('CREATE TABLE ids (entity, id, PRIMARY KEY (entity, id)) WITHOUT ROWID')
@@ -134,6 +143,12 @@ def download(gateway, stage, columns, modified_since, use_webdav, progress):
             stage.executemany('INSERT INTO ids VALUES (?, ?)', ((entity, central_id) for central_id in ids))
     for index, entity in enumerate(entities):
         progress.update(index * 90 // len(entities), message=f'Scarico {entity}')
+        if entity == 'paths':
+            # letti dopo i brani: se nel frattempo ne sono nati in cartelle nuove, il checksum di path è già cambiato
+            checksums = get_checksums(gateway, use_webdav, db_params)
+        table = entities[entity][0]
+        if table in checksums and checksums[table] == saved_checksums.get(table):
+            continue
         for page in gateway.pages(entity, modified_since):
             for table, rows in page.items():
                 # le art si copiano sempre tutte dalla loro entità: cambiano senza toccare dateModified
@@ -142,17 +157,20 @@ def download(gateway, stage, columns, modified_since, use_webdav, progress):
                 placeholders = ', '.join('?' * len(columns[table]))
                 values = []
                 for row in rows:
-                    adapt_row(table, row, use_webdav)
+                    adapt_row(table, row, use_webdav, db_params)
                     # nel db locale i testi vuoti diventano NULL
                     values.append([None if row[name] == '' else row[name] for name in columns[table]])
                 stage.executemany(f'INSERT INTO {table} VALUES ({placeholders})', values)
-    required = ['path', 'genre', 'role'] + ([] if modified_since else ['song', 'album', 'artist'])
+    required = ['genre', 'role'] + ([] if modified_since else ['song', 'album', 'artist'])
+    if checksums['path'] != saved_checksums.get('path'):
+        required.append('path')
     for table in required:
         if not stage.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():
             raise ReplicaError(f'Il gateway non ha restituito righe per {table}')
     stage.execute('CREATE INDEX stage_song_path ON song (idPath, strFileName)')
     stage.execute('CREATE INDEX stage_path ON path (strPath)')
     stage.commit()
+    return checksums
 
 
 def is_diverged(sqlite_db):
@@ -227,7 +245,7 @@ def restore_local_data(sqlite_db):
             WHERE idAlbum IN (SELECT idAlbum FROM kept_album)''')
 
 
-def apply_stage(sqlite_db, columns, full, use_webdav, state):
+def apply_stage(sqlite_db, columns, full, use_webdav, state, checksums):
     # attende fino a un minuto se Kodi sta scrivendo, poi blocca le altre scritture fino al commit
     sqlite_db.execute('PRAGMA busy_timeout = 60000')
     # come Kodi: 4096 pagine da 4 KB
@@ -245,14 +263,16 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state):
     keep_local_data(sqlite_db, full, use_webdav)
     replace_rows(sqlite_db, columns, full)
     restore_local_data(sqlite_db)
-    # le sorgenti sono quelle del client
+    # le sorgenti sono quelle del client. CROSS JOIN fissa l'ordine e l'intervallo (path che iniziano con la sorgente)
+    # usa l'indice su strPath: altrimenti SQLite confronta ogni brano con ogni sorgente
     sqlite_db.execute('DELETE FROM main.album_source')
     sqlite_db.execute('''
             INSERT OR IGNORE INTO main.album_source (idSource, idAlbum)
             SELECT DISTINCT source_path.idSource, song.idAlbum
-            FROM main.path
-                     JOIN main.source_path ON INSTR(path.strPath, source_path.strPath) = 1
-                     JOIN main.song ON song.idPath = path.idPath''')
+            FROM main.source_path
+                     CROSS JOIN main.path ON path.strPath >= source_path.strPath
+                         AND path.strPath < source_path.strPath || CHAR(0x10FFFF)
+                     CROSS JOIN main.song ON song.idPath = path.idPath''')
     # sul centrale non tutti i cofanetti sono marcati: almeno tre dischi, tutti con un titolo diverso
     sqlite_db.execute('''
             UPDATE main.album SET bBoxedSet = 1
@@ -267,10 +287,11 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state):
     # date da cui Kodi e le skin capiscono che la libreria è cambiata
     sqlite_db.execute('''UPDATE main.versiontagscan SET lastscanned = DATETIME('now'),
                              artistlinksupdated = DATETIME('now'), genresupdated = DATETIME('now')''')
-    sqlite_db.execute('CREATE TABLE IF NOT EXISTS main.zab_replica (schemaVersion INTEGER, modifiedSince TEXT)')
-    sqlite_db.execute('DELETE FROM main.zab_replica')
-    sqlite_db.execute('INSERT INTO main.zab_replica VALUES (?, ?)',
-                      (state['schemaVersion'], state['nextModifiedSince']))
+    # ricreata ogni volta: le versioni precedenti dell'addon non avevano i checksum
+    sqlite_db.execute('DROP TABLE IF EXISTS main.zab_replica')
+    sqlite_db.execute('CREATE TABLE main.zab_replica (schemaVersion INTEGER, modifiedSince TEXT, art TEXT, path TEXT)')
+    sqlite_db.execute('INSERT INTO main.zab_replica VALUES (?, ?, ?, ?)',
+                      (state['schemaVersion'], state['nextModifiedSince'], checksums['art'], checksums['path']))
     for trigger in triggers:
         sqlite_db.execute(trigger['sql'])
 
@@ -289,13 +310,13 @@ def count_songs(sqlite_db):
     return sqlite_db.execute('SELECT COUNT(*) FROM main.song').fetchone()[0]
 
 
-def refresh_library_views(changed_paths, central_paths, refresh_all):
+def refresh_library_views(changed_paths, central_paths, refresh_all, db_params):
     """
     Texture refresh aggiorna copertine, viste e voci musicali (etichette, generi, lettere). Avvia anche una scansione
     fittizia: solo a fine scansione Kodi ricontrolla se la libreria ha contenuti e mostra la musica nella home.
     """
     # i parametri degli addon usano i path del centrale
-    paths = {*map(db_scan.convert_from_davs_to_smb, changed_paths), *central_paths}
+    paths = {*(db_scan.convert_from_davs_to_smb(path, db_params) for path in changed_paths), *central_paths}
     if refresh_all or len(paths) > max_single_paths:
         params = '?mode=init'
     else:
@@ -359,10 +380,13 @@ def replicate(full, refresh_all, central_paths, progress):
     enable_wal()
     tables = [table for table, _ in entities.values()] + list(children)
     with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
-        modified_since = None if full else get_modified_since(sqlite_db, state['schemaVersion'])
+        saved_state = {} if full else get_saved_state(sqlite_db, state['schemaVersion'])
         columns = {table: [column['name'] for column in sqlite_db.execute(f'PRAGMA table_info({table})')]
                    for table in tables}
+    modified_since = saved_state.get('modifiedSince')
     full = not modified_since
+    # gli allineamenti richiesti esplicitamente riscaricano tutto, così correggono anche eventuali differenze locali
+    saved_checksums = {} if full or refresh_all or central_paths else saved_state
 
     profile_path = xbmcvfs.translatePath(addon.getAddonInfo('profile'))
     xbmcvfs.mkdirs(profile_path)
@@ -372,7 +396,11 @@ def replicate(full, refresh_all, central_paths, progress):
     try:
         # si scarica tutto prima di toccare il db musicale, che così resta bloccato solo per la copia finale
         with closing(sqlite3.connect(stage_path)) as stage:
-            download(gateway, stage, columns, modified_since, use_webdav, progress)
+            checksums = download(gateway, stage, columns, modified_since, saved_checksums, use_webdav, db_params,
+                                 progress)
+        # le tabelle non scaricate sono vuote nello stage: vanno lasciate come sono
+        columns = {table: names for table, names in columns.items()
+                   if table not in checksums or checksums[table] != saved_checksums.get(table)}
         check_no_scan(db_params)
         progress.update(90, message='Aggiorno la libreria')
         with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
@@ -387,7 +415,7 @@ def replicate(full, refresh_all, central_paths, progress):
                     raise ReplicaError('Annullata')
                 backup_local_db(sqlite_db, profile_path)
             songs_before = count_songs(sqlite_db)
-            apply_stage(sqlite_db, columns, full, use_webdav, state)
+            apply_stage(sqlite_db, columns, full, use_webdav, state, checksums)
             changed_paths = get_changed_paths(sqlite_db)
             songs_removed = count_songs(sqlite_db) < songs_before
         progress.update(95, message='Compatto il database')
@@ -397,7 +425,7 @@ def replicate(full, refresh_all, central_paths, progress):
             os.remove(stage_path)
     log(f"Replica {'completa' if full else 'differenziale'} terminata")
     if full or refresh_all or changed_paths or central_paths or songs_removed:
-        refresh_library_views(changed_paths, central_paths, full or refresh_all)
+        refresh_library_views(changed_paths, central_paths, full or refresh_all, db_params)
     return True
 
 
