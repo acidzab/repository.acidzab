@@ -350,7 +350,6 @@ def set_icon(label_to_update, icon_to_set):
     label_value = label_root.find('rule').find('value').text
     label_icon_tag = label_root.find('icon')
     label_icon_value = label_icon_tag.text
-    log(f'Attuale valore icon {label_icon_value}')
     if label_icon_value != icon_to_set:
         log(f'Imposto icona alla label {label_value} (file {label_file_name})')
         label_icon_tag.text = icon_to_set
