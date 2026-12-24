@@ -45,6 +45,10 @@ children = {
     'discography': 'artists',
 }
 
+# date che cambiano anche a parità di dati: quando rilegge un artista (UpdateArtist -> DeleteArtistVideoLinks)
+# Kodi aggiorna dateModified di tutti i brani dei suoi album
+ignored_columns = ('dateAdded', 'dateNew', 'dateModified', 'lastScraped')
+
 
 class ReplicaError(Exception):
     pass
@@ -209,6 +213,24 @@ def keep_local_data(sqlite_db, full, use_webdav):
                     (SELECT NULLIF(old.strHash, '') FROM main.path old WHERE old.strPath = path.strPath)''')
 
 
+def compared_columns(columns, table):
+    return ', '.join(name for name in columns[table] if name not in ignored_columns)
+
+
+def keep_old_rows(sqlite_db, columns):
+    """Mette da parte le righe che verranno riscritte, per riconoscere poi quelle davvero cambiate."""
+    for table, id_col in (entities['songs'], entities['albums']):
+        sqlite_db.execute(f'''CREATE TEMP TABLE old_{table} AS
+                              SELECT {compared_columns(columns, table)} FROM main.{table}
+                              WHERE {id_col} IN (SELECT {id_col} FROM stage.{table})''')
+    sqlite_db.execute('CREATE TEMP TABLE changed_art (media_id, media_type)')
+    if 'art' in columns:
+        names = 'media_id, media_type, type, url'
+        for new, old in (('stage', 'main'), ('main', 'stage')):
+            sqlite_db.execute(f'''INSERT INTO changed_art SELECT media_id, media_type FROM (
+                                      SELECT {names} FROM {new}.art EXCEPT SELECT {names} FROM {old}.art)''')
+
+
 def replace_rows(sqlite_db, columns, full):
     owners = {table: (entity, id_col) for entity, (table, id_col) in entities.items() if entity in delta_entities}
     owners.update({table: (entity, entities[entity][1]) for table, entity in children.items()})
@@ -261,6 +283,8 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state, checksums):
     # il relocate del centrale cambia i path ma non dateModified dei brani
     sqlite_db.execute('CREATE TEMP TABLE new_path AS SELECT strPath FROM stage.path EXCEPT SELECT strPath FROM main.path')
     keep_local_data(sqlite_db, full, use_webdav)
+    if not full:
+        keep_old_rows(sqlite_db, columns)
     replace_rows(sqlite_db, columns, full)
     restore_local_data(sqlite_db)
     # le sorgenti sono quelle del client. CROSS JOIN fissa l'ordine e l'intervallo (path che iniziano con la sorgente)
@@ -296,14 +320,32 @@ def apply_stage(sqlite_db, columns, full, use_webdav, state, checksums):
         sqlite_db.execute(trigger['sql'])
 
 
-def get_changed_paths(sqlite_db):
-    return [row['strPath'] for row in sqlite_db.execute('''
-            SELECT DISTINCT path.strPath
+def get_changed_paths(sqlite_db, columns):
+    """Cartelle con brani, album o copertine diversi da prima. Da usare dopo una replica differenziale."""
+    changed = {}
+    for table, id_col in (entities['songs'], entities['albums']):
+        names = compared_columns(columns, table)
+        changed[table] = f'''
+                SELECT media_id FROM changed_art WHERE media_type = '{table}'
+                UNION
+                SELECT {id_col} FROM (
+                    SELECT {names} FROM main.{table} WHERE {id_col} IN (SELECT {id_col} FROM stage.{table})
+                    EXCEPT SELECT {names} FROM old_{table})'''
+    # di un artista con una nuova immagine basta una cartella: texture refresh aggiorna gli artisti degli album ricevuti
+    return [row['strPath'] for row in sqlite_db.execute(f'''
+            SELECT path.strPath
             FROM main.song
                      JOIN main.path ON path.idPath = song.idPath
-            WHERE song.idSong IN (SELECT idSong FROM stage.song)
-               OR song.idAlbum IN (SELECT idAlbum FROM stage.album)
-               OR path.strPath IN (SELECT strPath FROM new_path)''')]
+            WHERE song.idSong IN ({changed['song']})
+               OR song.idAlbum IN ({changed['album']})
+               OR path.strPath IN (SELECT strPath FROM new_path)
+            UNION
+            SELECT MIN(path.strPath)
+            FROM main.song_artist
+                     JOIN main.song ON song.idSong = song_artist.idSong
+                     JOIN main.path ON path.idPath = song.idPath
+            WHERE song_artist.idArtist IN (SELECT media_id FROM changed_art WHERE media_type = 'artist')
+            GROUP BY song_artist.idArtist''')]
 
 
 def count_songs(sqlite_db):
@@ -417,7 +459,8 @@ def replicate(full, refresh_all, central_paths, progress):
                 backup_local_db(sqlite_db, profile_path)
             songs_before = count_songs(sqlite_db)
             apply_stage(sqlite_db, columns, full, use_webdav, state, checksums)
-            changed_paths = get_changed_paths(sqlite_db)
+            # dopo una copia completa si riallinea comunque tutta la libreria
+            changed_paths = [] if full else get_changed_paths(sqlite_db, columns)
             songs_removed = count_songs(sqlite_db) < songs_before
         progress.update(95, message='Compatto il database')
         compact_local_db(full)
