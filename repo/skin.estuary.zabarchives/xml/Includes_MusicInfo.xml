@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+	<include name="MusicInfoDetailsNarrow">
+		<left>1315</left>
+		<width>450</width>
+	</include>
+	<include name="MusicInfoDetailsWide">
+		<left>621</left>
+		<width>1144</width>
+	</include>
 	<include name="MusicInfoArtistInfo">
 		<item>
 			<label>$LOCALIZE[39027]:</label>
@@ -264,6 +272,11 @@
 			<label>$LOCALIZE[38041]:</label>
 			<label2>$INFO[ListItem.Property(Role.Mixer)]</label2>
 			<visible>!String.IsEmpty(ListItem.Property(Role.Mixer))</visible>
+		</item>
+		<item>
+			<label>$LOCALIZE[569]:</label>
+			<label2>$INFO[ListItem.Comment]</label2>
+			<visible>!String.IsEmpty(ListItem.Comment)</visible>
 		</item>
 		<item>
 			<label>$LOCALIZE[15311]</label>

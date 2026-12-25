@@ -36,7 +36,7 @@
 				<include>OpenClose_Left</include>
 				<include>Visible_Right</include>
 				<left>705</left>
-				<visible>![Window.Is(songinformation) + Window.IsActive(musicinformation)]</visible>
+				<visible>String.IsEqual(ListItem.DBType,artist)</visible>
 				<control type="group">
 					<visible>Integer.IsEqual(Container(50).NumItems,0) + String.IsEmpty(Control.GetLabel(400))</visible>
 					<top>455</top>
@@ -96,7 +96,7 @@
 						<texturenofocus border="21">dialogs/dialog-bg.png</texturenofocus>
 						<onclick>SetProperty(TextViewer_Header,$LOCALIZE[21821],home)</onclick>
 						<onclick>SetProperty(TextViewer_Text,$ESCVAR[MusicInfoTextboxVar],home)</onclick>
-						<onclick condition="[String.IsEqual(ListItem.DbType,song) + !String.IsEmpty(ListItem.Comment)] | [String.IsEqual(ListItem.DbType,album) + !String.IsEmpty(ListItem.Property(Album_Description))] | [String.IsEqual(ListItem.DbType,artist) + !String.IsEmpty(ListItem.Property(Artist_Description))]">ActivateWindow(1102)</onclick>
+						<onclick condition="!String.IsEmpty(ListItem.Property(Artist_Description))">ActivateWindow(1102)</onclick>
 					</control>
 					<control type="group">
 						<animation effect="slide" start="0,0" end="0,-295" time="0" condition="Integer.IsEqual(Container(50).NumItems,0)">Conditional</animation>
@@ -185,7 +185,8 @@
 					<top>170</top>
 					<width>1180</width>
 					<height>360</height>
-					<ondown>130</ondown>
+					<ondown condition="String.IsEqual(ListItem.DBType,artist)">130</ondown>
+					<ondown condition="!String.IsEqual(ListItem.DBType,artist)">41</ondown>
 					<onup>9000</onup>
 					<orientation>horizontal</orientation>
 					<itemlayout height="72.5" width="595" condition="Container.Content(songs)">
@@ -380,7 +381,8 @@
 					<height>300</height>
 					<onleft>9000</onleft>
 					<onright>9000</onright>
-					<onup>130</onup>
+					<onup condition="String.IsEqual(ListItem.DBType,artist)">130</onup>
+					<onup condition="!String.IsEqual(ListItem.DBType,artist)">41</onup>
 					<ondown>50</ondown>
 					<align>center</align>
 					<itemgap>-18</itemgap>
@@ -393,7 +395,7 @@
 								<param name="icon" value="" />
 							</include>
 							<label>$LOCALIZE[31033]</label>
-							<onup>130</onup>
+							<onup>41</onup>
 							<onleft>155</onleft>
 							<onright>120</onright>
 							<onup condition="Integer.IsGreater(Container(5000).CurrentItem,3)">210</onup>
@@ -456,24 +458,23 @@
 					<param name="visible" value="true" />
 				</include>
 				<control type="group">
+					<include condition="String.IsEqual(ListItem.DBType,artist)">MusicInfoDetailsNarrow</include>
+					<include condition="!String.IsEqual(ListItem.DBType,artist)">MusicInfoDetailsWide</include>
+					<top>474</top>
+					<height>390</height>
 					<control type="image">
-						<left>1315</left>
-						<top>474</top>
-						<width>450</width>
-						<height>390</height>
 						<aspectratio>scale</aspectratio>
 						<texture colordiffuse="AAFFFFFF">colors/black.png</texture>
 					</control>
 					<control type="group">
-						<left>1275</left>
-						<top>480</top>
+						<top>6</top>
 						<control type="list" id="41">
-							<left>42</left>
+							<left>2</left>
+							<right>2</right>
 							<top>0</top>
-							<width>446</width>
 							<height>385</height>
-							<onleft>130</onleft>
-							<onright>130</onright>
+							<onleft condition="String.IsEqual(ListItem.DBType,artist)">130</onleft>
+							<onright condition="String.IsEqual(ListItem.DBType,artist)">130</onright>
 							<onup>50</onup>
 							<ondown>9000</ondown>
 							<pagecontrol/>
@@ -482,7 +483,7 @@
 								<control type="label">
 									<left>10</left>
 									<top>0</top>
-									<width>410</width>
+									<right>26</right>
 									<height>30</height>
 									<font>font27_narrow</font>
 									<label>$INFO[ListItem.Label,[COLOR button_focus],[/COLOR]] $INFO[ListItem.Label2]</label>
@@ -492,7 +493,7 @@
 								<control type="image">
 									<left>0</left>
 									<top>1</top>
-									<width>446</width>
+									<right>0</right>
 									<height>33</height>
 									<texture colordiffuse="button_focus">lists/focus.png</texture>
 									<visible>Control.HasFocus(41)</visible>
@@ -500,7 +501,7 @@
 								<control type="label">
 									<left>10</left>
 									<top>0</top>
-									<width>410</width>
+									<right>26</right>
 									<height>30</height>
 									<font>font27_narrow</font>
 									<label>$INFO[ListItem.Label] $INFO[ListItem.Label2]</label>
@@ -510,7 +511,7 @@
 								<control type="label">
 									<left>10</left>
 									<top>0</top>
-									<width>410</width>
+									<right>26</right>
 									<height>30</height>
 									<font>font27_narrow</font>
 									<label>$INFO[ListItem.Label,[COLOR button_focus],[/COLOR]] $INFO[ListItem.Label2]</label>
