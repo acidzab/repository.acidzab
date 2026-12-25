@@ -121,9 +121,9 @@
 	<include name="MusicInfoPanel">
 		<control type="panel" id="50">
 			<left>$PARAM[panel-left]</left>
-			<top>$PARAM[panel-top]</top>
+			<top>780</top>
 			<width>$PARAM[panel-width]</width>
-			<height>$PARAM[panel-height]</height>
+			<height>180</height>
 			<onleft>50</onleft>
 			<onright>50</onright>
 			<onup>49</onup>
