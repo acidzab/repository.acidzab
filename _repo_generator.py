@@ -242,6 +242,13 @@ class Generator:
                 )
             )
 
+            # solo a zip nuovo completato: le versioni superate restano nella cronologia git
+            for f in os.listdir(zip_folder):
+                old_zip = os.path.join(zip_folder, f)
+                if f.endswith(".zip") and old_zip != final_zip:
+                    os.remove(old_zip)
+                    print("Removed old zip: {}".format(color_text(f, 'green')))
+
     def _copy_meta_files(self, addon_id, addon_folder):
         """
         Copy the addon.xml and relevant art files into the relevant folders in the repository.
