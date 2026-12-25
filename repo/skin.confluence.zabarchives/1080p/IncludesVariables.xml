@@ -641,8 +641,6 @@
 	</variable>
 	<variable name="MusicInfoLabel">
 		<value condition="Container.Content(Artists)">$INFO[ListItem.Property(Artist_Description)]</value>
-		<value condition="Container.Content(Albums)">$INFO[ListItem.Property(Album_Description)]</value>
-		<value condition="Container.Content(Songs)">$INFO[ListItem.Comment]</value>
 	</variable>
 	<variable name="MusicInfoListViewLabel">
 		<value condition="Control.IsVisible(506)">$LOCALIZE[544]</value>

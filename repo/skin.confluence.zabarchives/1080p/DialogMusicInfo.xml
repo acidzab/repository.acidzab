@@ -65,7 +65,8 @@
 						<left>420</left>
 						<top>0</top>
 						<width>1140</width>
-						<height>405</height>
+						<include condition="String.IsEqual(ListItem.DBTYPE,artist)">MusicInfoDetailsShort</include>
+						<include condition="!String.IsEqual(ListItem.DBTYPE,artist)">MusicInfoDetailsTall</include>
 						<onleft>49</onleft>
 						<onright>49</onright>
 						<onup>9000</onup>
@@ -147,6 +148,7 @@
 					<height>6</height>
 					<aspectratio>stretch</aspectratio>
 					<texture>separator.png</texture>
+					<visible>String.IsEqual(ListItem.DBTYPE,artist)</visible>
 				</control>
 				<control type="textbox">
 					<description>Description</description>
@@ -159,6 +161,7 @@
 					<align>justify</align>
 					<textcolor>white</textcolor>
 					<autoscroll time="3000" delay="4000" repeat="5000">Skin.HasSetting(AutoScroll)</autoscroll>
+					<visible>String.IsEqual(ListItem.DBTYPE,artist)</visible>
 				</control>
 				<control type="image">
 					<left>315</left>
@@ -167,7 +170,7 @@
 					<height>6</height>
 					<aspectratio>stretch</aspectratio>
 					<texture>separator.png</texture>
-					<visible>String.IsEqual(ListItem.DBTYPE,song)</visible>
+					<visible>!String.IsEqual(ListItem.DBTYPE,artist)</visible>
 				</control>
 				<control type="image">
 					<description>Thumb</description>
