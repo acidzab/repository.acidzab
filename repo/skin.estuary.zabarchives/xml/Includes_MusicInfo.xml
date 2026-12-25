@@ -2,11 +2,16 @@
 <includes>
 	<include name="MusicInfoDetailsNarrow">
 		<left>1315</left>
+		<top>474</top>
 		<width>450</width>
+		<height>394</height>
 	</include>
+	<!-- bordi allineati a quelli visibili di tracklist (lati) e copertina (sotto), 8 righe -->
 	<include name="MusicInfoDetailsWide">
-		<left>621</left>
-		<width>1144</width>
+		<left>610</left>
+		<top>470</top>
+		<width>1150</width>
+		<height>289</height>
 	</include>
 	<include name="MusicInfoArtistInfo">
 		<item>
@@ -274,14 +279,14 @@
 			<visible>!String.IsEmpty(ListItem.Property(Role.Mixer))</visible>
 		</item>
 		<item>
-			<label>$LOCALIZE[569]:</label>
-			<label2>$INFO[ListItem.Comment]</label2>
-			<visible>!String.IsEmpty(ListItem.Comment)</visible>
-		</item>
-		<item>
 			<label>$LOCALIZE[15311]</label>
 			<label2>$INFO[ListItem.FilenameAndPath]</label2>
 			<visible>!String.IsEmpty(ListItem.FilenameAndPath)</visible>
+		</item>
+		<item>
+			<label>$LOCALIZE[569]:</label>
+			<label2>$INFO[ListItem.Comment]</label2>
+			<visible>!String.IsEmpty(ListItem.Comment)</visible>
 		</item>
 		<item>
 			<label>$LOCALIZE[567]</label>
