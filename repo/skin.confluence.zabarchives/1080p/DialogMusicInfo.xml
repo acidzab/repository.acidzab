@@ -65,8 +65,7 @@
 						<left>420</left>
 						<top>0</top>
 						<width>1140</width>
-						<include condition="String.IsEqual(ListItem.DBTYPE,artist)">MusicInfoDetailsShort</include>
-						<include condition="!String.IsEqual(ListItem.DBTYPE,artist)">MusicInfoDetailsTall</include>
+						<height>405</height>
 						<onleft>49</onleft>
 						<onright>49</onright>
 						<onup>9000</onup>
@@ -148,7 +147,6 @@
 					<height>6</height>
 					<aspectratio>stretch</aspectratio>
 					<texture>separator.png</texture>
-					<visible>String.IsEqual(ListItem.DBTYPE,artist)</visible>
 				</control>
 				<control type="textbox">
 					<description>Description</description>
@@ -164,16 +162,8 @@
 					<visible>String.IsEqual(ListItem.DBTYPE,artist)</visible>
 				</control>
 				<control type="image">
-					<left>315</left>
-					<top>768</top>
-					<width>1545</width>
-					<height>6</height>
-					<aspectratio>stretch</aspectratio>
-					<texture>separator.png</texture>
-					<visible>!String.IsEqual(ListItem.DBTYPE,artist)</visible>
-				</control>
-				<control type="image">
 					<description>Thumb</description>
+					<animation effect="slide" end="0,-216" time="0" condition="!String.IsEqual(ListItem.DBTYPE,artist)">Conditional</animation>
 					<left>315</left>
 					<top>780</top>
 					<width>180</width>
@@ -181,9 +171,19 @@
 					<texture>$VAR[MusicInfoListThumb]</texture>
 					<aspectratio>keep</aspectratio>
 				</control>
-				<include content="MusicInfoPanel" condition="String.IsEqual(ListItem.DBTYPE,artist) | String.IsEqual(ListItem.DBTYPE,album) | String.IsEqual(ListItem.DBTYPE,song)">
+				<include content="MusicInfoPanel" condition="String.IsEqual(ListItem.DBTYPE,artist)">
 					<param name="panel-left" value="510" />
+					<param name="panel-top" value="780" />
 					<param name="panel-width" value="1350" />
+					<param name="panel-height" value="180" />
+					<param name="item-width" value="675" />
+					<param name="label-width" value="645" />
+				</include>
+				<include content="MusicInfoPanel" condition="String.IsEqual(ListItem.DBTYPE,album) | String.IsEqual(ListItem.DBTYPE,song)">
+					<param name="panel-left" value="510" />
+					<param name="panel-top" value="564" />
+					<param name="panel-width" value="1350" />
+					<param name="panel-height" value="360" />
 					<param name="item-width" value="675" />
 					<param name="label-width" value="645" />
 				</include>

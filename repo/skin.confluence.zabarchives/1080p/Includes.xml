@@ -1307,12 +1307,6 @@
 		<height>1080</height>
 		<animation effect="zoom" center="auto" end="152,152" time="0" condition="Integer.IsGreater(System.StereoscopicMode,0)">conditional</animation>
 	</include>
-	<include name="MusicInfoDetailsShort">
-		<height>405</height>
-	</include>
-	<include name="MusicInfoDetailsTall">
-		<height>630</height>
-	</include>
 	<include name="MusicInfoArtistInfo">
 		<item>
 			<label>$LOCALIZE[21893]:</label>
@@ -1529,14 +1523,14 @@
 			<visible>!String.IsEmpty(ListItem.Property(Role.Mixer))</visible>
 		</item>
 		<item>
-			<label>$LOCALIZE[569]:</label>
-			<label2>$INFO[ListItem.Comment]</label2>
-			<visible>!String.IsEmpty(ListItem.Comment)</visible>
-		</item>
-		<item>
 			<label>$LOCALIZE[15311]</label>
 			<label2>$INFO[ListItem.FilenameAndPath]</label2>
 			<visible>!String.IsEmpty(ListItem.FilenameAndPath)</visible>
+		</item>
+		<item>
+			<label>$LOCALIZE[569]:</label>
+			<label2>$INFO[ListItem.Comment]</label2>
+			<visible>!String.IsEmpty(ListItem.Comment)</visible>
 		</item>
 	</include>
 </includes>
