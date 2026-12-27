@@ -58,6 +58,22 @@ class ReplicaError(Exception):
     pass
 
 
+class RefreshMonitor(xbmc.Monitor):
+    def __init__(self):
+        super(RefreshMonitor, self).__init__()
+        self.refresh_running = False
+
+    def onNotification(self, sender, method, data):
+        if sender == 'script.texture.refresh' and method == 'Other.OnTextureRefreshed':
+            self.refresh_running = False
+
+    def wait_for_refresh(self):
+        """Attende copertine, viste e voci della libreria, se il loro aggiornamento è stato avviato"""
+        while self.refresh_running and not self.abortRequested():
+            self.waitForAbort(0.5)  # controlla ogni 500ms
+        return not self.abortRequested()
+
+
 def log(msg, level=xbmc.LOGINFO):
     xbmc.log(f'{addon_name}: {msg}', level)
 
@@ -438,7 +454,7 @@ def count_songs(sqlite_db):
     return sqlite_db.execute('SELECT COUNT(*) FROM main.song').fetchone()[0]
 
 
-def refresh_library_views(changed_paths, central_paths, refresh_all, db_params):
+def refresh_library_views(changed_paths, central_paths, refresh_all, db_params, monitor):
     """
     Texture refresh aggiorna copertine, viste e voci musicali (etichette, generi, lettere). Avvia anche una scansione
     fittizia: solo a fine scansione Kodi ricontrolla se la libreria ha contenuti e mostra la musica nella home.
@@ -450,6 +466,7 @@ def refresh_library_views(changed_paths, central_paths, refresh_all, db_params):
     else:
         query_string = ';'.join(f'path={path}' for path in sorted(paths))
         params = db_scan.encode_string(f'?{query_string};mode=scan', safe_chars='()!')
+    monitor.refresh_running = True
     xbmc.executebuiltin(f'RunAddon(script.texture.refresh,{params})', True)
 
 
@@ -495,7 +512,7 @@ def compact_local_db(full):
         log(f'Compattazione rimandata: {e}', xbmc.LOGWARNING)
 
 
-def replicate(full, refresh_all, central_paths, progress):
+def replicate(full, refresh_all, central_paths, progress, monitor):
     db_params = db_scan.get_db_params()
     use_webdav = db_params.get('sourcetype') == 'webdav'
     check_no_scan(db_params)
@@ -556,7 +573,7 @@ def replicate(full, refresh_all, central_paths, progress):
             os.remove(stage_path)
     log(f"Replica {'completa' if full else 'differenziale'} terminata")
     if full or refresh_all or changed_paths or central_paths or songs_removed:
-        refresh_library_views(changed_paths, central_paths, full or refresh_all, db_params)
+        refresh_library_views(changed_paths, central_paths, full or refresh_all, db_params, monitor)
     return True
 
 
@@ -572,6 +589,7 @@ def main():
         return
     home_window.setProperty(running_property, 'true')
     success = False
+    monitor = RefreshMonitor()
     progress = xbmcgui.DialogProgressBG()
     progress.create(addon_name, message='Contatto il server centrale')
     try:
@@ -580,11 +598,11 @@ def main():
         refresh_all = 'init' in sys.argv[1:]
         # cartelle di cui il centrale segnala nuove copertine, che potrebbero non risultare tra le modifiche
         central_paths = db_scan.get_paths_from_params()
-        if not replicate('full' in sys.argv[1:], refresh_all, central_paths, progress):
+        if not replicate('full' in sys.argv[1:], refresh_all, central_paths, progress, monitor):
             log('Libreria locale disallineata, eseguo una copia completa')
-            replicate(True, refresh_all, central_paths, progress)
+            replicate(True, refresh_all, central_paths, progress, monitor)
         success = True
-        message = 'Libreria aggiornata'
+        message = 'Sincronizzazione completata'
         xbmc.executebuiltin('Container.Refresh')
     except (ReplicaError, requests.RequestException, sqlite3.Error) as e:
         log(f'Replica non riuscita: {e}', xbmc.LOGERROR)
@@ -593,7 +611,9 @@ def main():
         progress.close()
         home_window.clearProperty(running_property)
         notify_result(success)
-    xbmcgui.Dialog().notification(addon_name, message, addon.getAddonInfo('icon'))
+    # la replica è già libera: un nuovo avviso del centrale non va perso mentre si attendono le copertine
+    if monitor.wait_for_refresh():
+        xbmcgui.Dialog().notification(addon_name, message, addon.getAddonInfo('icon'))
 
 
 if __name__ == '__main__':
