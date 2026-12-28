@@ -3,6 +3,7 @@ import os
 import re
 import string
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import unquote
 from xml.dom import minidom
 
@@ -198,16 +199,15 @@ def get_kodi_image_path(file_path):
 
 def get_label_paths_from_location(location):
     labels = {}
-    dirs = xbmcvfs.listdir(os.path.join(location))[0]
-    root_files = xbmcvfs.listdir(os.path.join(location))[1]
+    dirs, root_files = xbmcvfs.listdir(location)
     if root_files:
         labels[location] = root_files
-    for directory in dirs:
-        dir_path = f'{location + directory}{os.sep}'
-        files = xbmcvfs.listdir(dir_path)[1]
-        if files:
-            filtered_files = [file for file in files]
-            labels[directory] = filtered_files
+    # sul centrale ogni cartella è una richiesta di rete: ne leggo più di una alla volta
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        listings = executor.map(xbmcvfs.listdir, [f'{location + directory}{os.sep}' for directory in dirs])
+        for directory, (_, files) in zip(dirs, listings):
+            if files:
+                labels[directory] = files
     return labels
 
 
@@ -356,8 +356,22 @@ def set_icon(label_to_update, icon_to_set):
         label_etree.write(label_to_update, encoding='UTF-8')
 
 
-# allinea l'icona di ogni nodo al logo presente in locale, o a quella di default se manca
-def align_icons():
+def read_aligned_icons(icons_path):
+    try:
+        with open(icons_path, encoding='utf-8') as icons_file:
+            return json.load(icons_file)
+    except (OSError, ValueError):
+        # prima esecuzione o file rovinato: si ricontrollano tutti i nodi
+        return {}
+
+
+# allinea l'icona di ogni nodo al logo presente in locale, o a quella di default se manca.
+# Apre solo i nodi appena generati e quelli la cui icona è diversa dall'ultimo allineamento: leggerli tutti è lento
+def align_icons(generated_nodes):
+    profile_path = xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo('profile'))
+    icons_path = os.path.join(profile_path, 'icons.json')
+    aligned_icons = read_aligned_icons(icons_path)
+    icons = {}
     for folder, files in get_label_paths_from_location(etichette_local).items():
         stems = {file.split('.')[0] for file in files if file.endswith('.xml')}
         logos = sorted(file for file in files if file.endswith(allowed_files))
@@ -369,7 +383,14 @@ def align_icons():
                 similar = [logo for logo in logos if stem in get_label_stems(logo) and logo.split('.')[0] not in stems]
                 logo = exact[0] if exact else similar[0] if len(similar) == 1 else None
                 icon = f'{etichette_local_special}{folder}/{logo}' if logo else kodi_label_default_icon
-                set_icon(os.path.join(etichette_local, folder, file), icon)
+                node = f'{folder}/{file}'
+                if node in generated_nodes or aligned_icons.get(node) != icon:
+                    set_icon(os.path.join(etichette_local, folder, file), icon)
+                icons[node] = icon
+    if icons != aligned_icons:
+        xbmcvfs.mkdirs(profile_path)
+        with open(icons_path, 'w', encoding='utf-8') as icons_file:
+            json.dump(icons, icons_file, ensure_ascii=False)
 
 
 def get_potential_filenames_from_labels_to_process(labels_to_process):
@@ -540,8 +561,10 @@ def force_confluence_wall_view_for_labels(label):
 def preload_labels_on_local_kodi():
     labels_to_transfer = {}
     use_webdav = db_params.get('sourcetype') == 'webdav'
-    central_labels = get_label_paths_from_location(central_etichette_path)
-    labels = get_labels()
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        labels_request = executor.submit(get_labels)
+        central_labels = get_label_paths_from_location(central_etichette_path)
+    labels = labels_request.result()
     library_filenames = {get_label_filename(label) for label in labels}
     labels_by_initial_letter = get_labels_by_initial_letter(labels)
     # inizializzo etichette e il suo relativo nodo
@@ -607,7 +630,7 @@ def preload_labels_on_local_kodi():
         progress.close()
 
     remove_labels(central_labels, use_webdav, local_labels, library_filenames)
-    align_icons()
+    align_icons({f'{get_label_folder_name(label)}/{get_label_filename(label)}.xml' for label in labels_to_generate})
 
     paths_from_params = db_scan.get_paths_from_params()
     if paths_from_params:
