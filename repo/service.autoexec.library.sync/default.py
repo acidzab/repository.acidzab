@@ -1,4 +1,5 @@
 import os.path
+from concurrent.futures import ThreadPoolExecutor
 
 import xbmc
 import xbmcaddon
@@ -33,17 +34,22 @@ def sync_playlists_from_central(db_params):
         xbmcvfs.mkdirs(playlist_folder)
     central_playlists = db_scan.get_central_playlists(db_params)
     central_files = set()
-    for file_name, playlist in central_playlists.items():
-        local_file = f'{file_name}.m3u8'
-        central_files.add(local_file)
-        content = db_scan.execute_from_subsonic_gateway(db_params, 'exportPlaylist', {'id': playlist.get('id')},
-                                                        raw=True)
-        local_path = f'{playlist_folder}{local_file}'
-        # si riscrive solo ciò che è cambiato
-        if read_local_playlist(local_path) != content:
-            with xbmcvfs.File(local_path, 'w') as f:
-                f.write(content)
-            log(f'Playlist aggiornata dal gateway: {local_file}')
+
+    def export_playlist(playlist):
+        return db_scan.execute_from_subsonic_gateway(db_params, 'exportPlaylist', {'id': playlist.get('id')}, raw=True)
+
+    # la replica parte solo dopo le playlist: ne scarico più di una alla volta
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        contents = executor.map(export_playlist, central_playlists.values())
+        for file_name, content in zip(central_playlists, contents):
+            local_file = f'{file_name}.m3u8'
+            central_files.add(local_file)
+            local_path = f'{playlist_folder}{local_file}'
+            # si riscrive solo ciò che è cambiato
+            if read_local_playlist(local_path) != content:
+                with xbmcvfs.File(local_path, 'w') as f:
+                    f.write(content)
+                log(f'Playlist aggiornata dal gateway: {local_file}')
     dirs, files = xbmcvfs.listdir(playlist_folder)
     for local_playlist in [*dirs, *files]:
         is_m3u = os.path.splitext(local_playlist)[1].lower() in ('.m3u', '.m3u8')

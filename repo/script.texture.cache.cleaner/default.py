@@ -8,6 +8,8 @@ import db_scan
 
 # percorso delle copertine versionate (<host>/image/<image://... codificato>?v=<sha>|auth=basic)
 KODI_IMAGE_MARKER = '/image/image%3a'
+# quota di pagine vuote oltre la quale conviene compattare il db, come nella replica
+max_free_ratio = 0.1
 
 
 def log(msg):
@@ -68,7 +70,7 @@ def encode_to_kodi_image_url(art_url, img_url_prefix):
 
 
 def get_arts():
-    query = '''SELECT MEDIA_ID, MEDIA_TYPE, URL AS art_url FROM art WHERE TYPE LIKE 'thumb%' '''
+    query = '''SELECT DISTINCT URL AS art_url FROM art WHERE TYPE LIKE 'thumb%' '''
     results = db_scan.connect_and_execute_to_local_db(db_scan.music_db, query)
     arts = [encode_to_kodi_image_url(result['art_url'], 'image://{0}/') for result in results if result['art_url'] is not None]
     return arts
@@ -86,13 +88,21 @@ def remove_textures(id_textures):
     return json_result
 
 
+def compact_texture_db():
+    with db_scan.open_local_db(db_scan.texture_db) as sqlite_db:
+        free_pages = sqlite_db.execute('PRAGMA freelist_count').fetchone()[0]
+        pages = sqlite_db.execute('PRAGMA page_count').fetchone()[0]
+    if free_pages > pages * max_free_ratio:
+        db_scan.compact_db(db_scan.texture_db)
+
+
 def clean_texture_cache():
     textures = get_textures()
     artworks = set(get_arts())
     id_textures_to_remove = [texture.get('textureid') for texture in textures if texture.get('url') not in artworks]
     if id_textures_to_remove:
         remove_textures(id_textures_to_remove)
-        db_scan.compact_db(db_scan.texture_db)
+        compact_texture_db()
         msg = f'Rimosse {len(id_textures_to_remove)} texture dalla cache locale'
         log(msg)
         dialog = xbmcgui.Dialog()

@@ -67,10 +67,13 @@ def encode_string(string_to_encode, safe_chars='()=!$,*+:@/&\''):
 
 
 # come URIUtils::URLEncode di Kodi (Piers, RFC1738): restano solo ASCII alfanumerici e -._!(),
-# il resto byte per byte UTF-8 in %xx minuscolo
+# il resto byte per byte UTF-8 in %xx minuscolo. Tabella già pronta: il cache cleaner codifica decine di migliaia di url
+kodi_url_bytes = [chr(b) if chr(b).isascii() and (chr(b).isalnum() or chr(b) in '-._!()') else f'%{b:02x}'
+                  for b in range(256)]
+
+
 def kodi_url_encode(value):
-    return ''.join(chr(b) if chr(b).isascii() and (chr(b).isalnum() or chr(b) in '-._!()') else f'%{b:02x}'
-                   for b in value.encode('utf-8'))
+    return ''.join([kodi_url_bytes[b] for b in value.encode('utf-8')])
 
 
 # come CImageFileURL::ToString di Kodi: image://[tipo@]<path codificato>/ (es. tipo 'music' per le art embedded)
