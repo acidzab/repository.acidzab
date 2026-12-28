@@ -15,10 +15,9 @@ from urllib3.util.retry import Retry
 
 import db_scan
 
-addon = xbmcaddon.Addon()
-addon_name = addon.getAddonInfo('name')
-addon_id = addon.getAddonInfo('id')
-home_window = xbmcgui.Window(10000)
+# solo stringhe: con un Monitor gli oggetti di Kodi tenuti a livello di modulo restano in memoria a fine script
+addon_name = xbmcaddon.Addon().getAddonInfo('name')
+addon_id = xbmcaddon.Addon().getAddonInfo('id')
 running_property = 'script.library.replica.running'
 page_size = 1000
 # ampiezza in id dei blocchi con cui si confrontano art e path
@@ -535,7 +534,7 @@ def replicate(full, refresh_all, central_paths, progress, monitor):
     # Con init no: è la modalità usata a ogni avvio di Kodi
     saved_checksums = {} if full or central_paths else saved_state
 
-    profile_path = xbmcvfs.translatePath(addon.getAddonInfo('profile'))
+    profile_path = xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo('profile'))
     xbmcvfs.mkdirs(profile_path)
     stage_path = os.path.join(profile_path, 'stage.db')
     if os.path.exists(stage_path):
@@ -583,6 +582,7 @@ def notify_result(success):
 
 
 def main():
+    home_window = xbmcgui.Window(10000)
     if home_window.getProperty(running_property):
         log('Replica già in corso')
         notify_result(False)
@@ -613,7 +613,7 @@ def main():
         notify_result(success)
     # la replica è già libera: un nuovo avviso del centrale non va perso mentre si attendono le copertine
     if monitor.wait_for_refresh():
-        xbmcgui.Dialog().notification(addon_name, message, addon.getAddonInfo('icon'))
+        xbmcgui.Dialog().notification(addon_name, message, xbmcaddon.Addon().getAddonInfo('icon'))
 
 
 if __name__ == '__main__':
