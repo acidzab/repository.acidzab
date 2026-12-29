@@ -319,7 +319,7 @@ def refresh_textures(paths, exec_mode, paths_from_params):
     # creato prima di avviare gli addon, per non perderne le notifiche
     monitor = AlignMonitor()
     execute_addon_with_builtin("script.file.viewer", params_with_exec_mode)
-    execute_addon_with_builtin("script.music.art.preloader", params_with_exec_mode)
+    execute_addon_with_builtin("script.music.art.preloader")
     execute_addon_with_builtin("script.label.preloader", base_params)
     execute_addon_with_builtin("script.alphabetic.library")
     execute_addon_with_builtin("script.genres.preloader")
@@ -331,8 +331,9 @@ def refresh_textures(paths, exec_mode, paths_from_params):
 
 def execute_texture_refresh():
     db_params = db_scan.get_db_params()
-    exec_mode = db_scan.get_exec_mode()
     paths_from_params = db_scan.get_paths_from_params()
+    # avviato a mano, senza parametri, riallinea tutta la libreria
+    exec_mode = db_scan.get_exec_mode() or ('scan' if paths_from_params else 'init')
     use_webdav = db_params.get('sourcetype') == 'webdav'
     added_paths = []
     if paths_from_params:
