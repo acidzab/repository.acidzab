@@ -394,6 +394,15 @@ def get_potential_filenames_from_labels_to_process(labels_to_process):
     return potential_filenames
 
 
+def copy_changed_logo(central_path, local_path):
+    central_stat, local_stat = xbmcvfs.Stat(central_path), xbmcvfs.Stat(local_path)
+    # la data locale è quella della copia: un logo cambiato dopo ha sul centrale una data più recente
+    if central_stat.st_size() == local_stat.st_size() and central_stat.st_mtime() <= local_stat.st_mtime():
+        return False
+    # sovrascrive senza cancellare prima: se il centrale non risponde resta il logo che c'è
+    return xbmcvfs.copy(central_path, local_path)
+
+
 def update_labels(central_labels_dir, albums_to_check, labels_to_check, use_webdav,
                   labels_by_initial_letter, local_labels):
     # uso le chiavi di central labels perchè sono comuni anche con local labels
@@ -402,6 +411,7 @@ def update_labels(central_labels_dir, albums_to_check, labels_to_check, use_webd
     progress.create(addon_name, "Controllo le case discografiche da aggiornare")
     try:
         labels_to_update = {}
+        special_paths = {}
         textures_to_refresh = []
         log(f'Label da controllare {labels_to_check}')
         label_dirs = get_labels_dirs(albums_to_check, labels_to_check)
@@ -423,7 +433,7 @@ def update_labels(central_labels_dir, albums_to_check, labels_to_check, use_webd
                 local_file_path = os.path.join(etichette_local, directory, file)
                 if file.endswith(allowed_files) and not get_label_stems(file).isdisjoint(potential_filenames):
                     labels_to_update[central_file_path] = local_file_path
-                    textures_to_refresh.append(f'{etichette_local_special}{directory}/{file}')
+                    special_paths[local_file_path] = f'{etichette_local_special}{directory}/{file}'
                 percentuale = (step / total_label_to_process) * 100
                 progress.update(percent=int(percentuale), message=f'Label da aggiornare {file}')
 
@@ -444,16 +454,16 @@ def update_labels(central_labels_dir, albums_to_check, labels_to_check, use_webd
         progress = xbmcgui.DialogProgressBG()
         progress.create(addon_name, "Updating Labels")
         try:
-            total_label_to_process = len(labels_to_update.keys())
-            for (step, central_path) in enumerate(labels_to_update.keys(), 1):
-                local_file_path = labels_to_update.get(central_path)
-                removed_label = xbmcvfs.delete(local_file_path)
-                copied_label = xbmcvfs.copy(central_path, local_file_path)
-                updated_label = removed_label and copied_label
-                if updated_label:
-                    log(f'Aggiornato {local_file_path}')
+            total_label_to_process = len(labels_to_update)
+            # non più di 4 alla volta: con 8 la share comincia a dare errori
+            with ThreadPoolExecutor(max_workers=4) as executor:
+                results = executor.map(copy_changed_logo, labels_to_update.keys(), labels_to_update.values())
+                for (step, (local_file_path, updated)) in enumerate(zip(labels_to_update.values(), results), 1):
+                    if updated:
+                        log(f'Aggiornato {local_file_path}')
+                        textures_to_refresh.append(special_paths[local_file_path])
                     percentuale = (step / total_label_to_process) * 100
-                    progress.update(percent=int(percentuale), message=f'Aggiornato {get_label_name(local_file_path)}')
+                    progress.update(percent=int(percentuale), message=f'Controllato {get_label_name(local_file_path)}')
         finally:
             progress.close()
 

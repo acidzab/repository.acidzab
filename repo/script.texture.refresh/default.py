@@ -1,10 +1,8 @@
 import json
-from urllib.parse import unquote
 
 import db_scan
 import xbmc
 import xbmcaddon
-import xbmcgui
 
 addon_name = xbmcaddon.Addon().getAddonInfo('name')
 addon_id = xbmcaddon.Addon().getAddonInfo('id')
@@ -47,10 +45,6 @@ def log(msg):
     xbmc.log(str(msg), xbmc.LOGDEBUG)
 
 
-def decode_url(path):
-    return unquote(path)
-
-
 def execute_addon_with_builtin(addon_id, params=None):
     builtin_cmd = f'RunAddon({addon_id})'
     if params:
@@ -69,246 +63,29 @@ def remove_textures(id_textures):
         xbmc.executeJSONRPC(json.dumps(splitted_request))
 
 
-def get_textures():
-    json_get_texture_payload = {
-        "jsonrpc": "2.0",
-        "method": "Textures.GetTextures",
-        "id": "1",
-        "params": {
-            "properties": [
-                "url"
-            ],
-            "filter": {
-                "or": [
-                    {
-                        "field": "url",
-                        "operator": "contains",
-                        "value": "image"
-                    },
-                    {
-                        "field": "url",
-                        "operator": "contains",
-                        "value": "artists"
-                    },
-                    {
-                        "field": "url",
-                        "operator": "contains",
-                        "value": "etichette"
-                    }
-                ]
-            }
-        }
-    }
-    json_result = xbmc.executeJSONRPC(json.dumps(json_get_texture_payload))
-    textures_res = json.loads(json_result).get('result').get('textures')
-    textures_urls = []
-    for texture in textures_res:
-        textures_urls.append(texture.get('url'))
-    return textures_urls
-
-
-def unwrap_image_url(url):
-    # Textures.GetTextures restituisce gli url incapsulati in image://<codificato>/ ma il filtro lavora sull'url
-    # salvato in cache, che per i file senza tipo (http, special://) è il percorso in chiaro
-    inner = url[len('image://'):]
-    if url.startswith('image://') and inner.endswith('/') and '@' not in inner:
-        return decode_url(inner[:-1])
-    return url
-
-
-def get_textures_id(urls_to_query):
-    base_payload = {"jsonrpc": "2.0", "method": "Textures.GetTextures", "id": "1"}
-    params = {}
-    filter_json = {}
-    or_filter_list = []
-    for url in urls_to_query:
-        or_filter = {
-            "field": "url",
-            "operator": "is",
-            "value": unwrap_image_url(url)
-        }
-        if or_filter not in or_filter_list:
-            or_filter_list.append(or_filter)
-    textures_id = []
-    chunks = [or_filter_list[i:i + 800] for i in range(0, len(or_filter_list), 800)]
-    for chunk in chunks:
-        filter_json.update({'or': chunk})
-        params.update({'filter': filter_json})
-        base_payload.update({'params': params})
-        json_result = xbmc.executeJSONRPC(json.dumps(base_payload))
-        json_result = json.loads(json_result).get('result')
-        if json_result:
-            textures_id.extend(texture.get('textureid') for texture in json_result.get('textures'))
-    return textures_id
-
-
-def get_artists(artists_id):
-    artists_payload = {
-        "jsonrpc": "2.0",
-        "method": "AudioLibrary.GetArtists",
-        "id": "1",
-        "params": {
-            "properties": [
-                "thumbnail"
-            ]
-        }
-    }
-    json_result = xbmc.executeJSONRPC(json.dumps(artists_payload))
-    json_result = json.loads(json_result).get('result')
-    artists = json_result.get('artists')
-    filtered_artists = list(
-        filter(lambda artist: artists_id and artist.get('thumbnail') != '' and artist.get('artistid') in artists_id,
-               artists))
-    return filtered_artists
-
-
-def get_songs_by_albums(id_albums):
-    song_requests = []
-    for (id_rpc, id_album) in enumerate(id_albums, 1):
-        json_get_song_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.GetSongs", "id": id_rpc,
-                                 "params": {"properties": ["albumid", "artistid", "thumbnail"],
-                                            "filter": {"albumid": id_album}}}
-        if json_get_song_payload not in song_requests:
-            song_requests.append(json_get_song_payload)
-    json_result = xbmc.executeJSONRPC(json.dumps(song_requests))
-    json_songs = json.loads(json_result)
-    songs_by_album = {}
-    for json_song in json_songs:
-        json_result = json_song.get('result')
-        if json_result:
-            songs = json_result.get('songs')
-            if songs:
-                for song in songs:
-                    album_songs = songs_by_album.get(song.get('albumid'))
-                    if not album_songs:
-                        album_songs = []
-                    album_songs.append(song)
-                    songs_by_album[song.get('albumid')] = album_songs
-    return songs_by_album
-
-
-def get_kodi_image_path(file_path):
-    return db_scan.to_kodi_image_url(file_path, 'music')
-
-
-def get_albums_by_ids(id_albums):
-    album_details_requests = []
-    albums = []
-    if id_albums:
-        for (id_rpc, id_album) in enumerate(id_albums, 1):
-            json_album_detail_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.GetAlbumDetails", "id": id_rpc,
-                                         "params": {"albumid": id_album,
-                                                    "properties": ["art", "thumbnail", "artistid"]}}
-            if json_album_detail_payload not in album_details_requests:
-                album_details_requests.append(json_album_detail_payload)
-        json_result = xbmc.executeJSONRPC(json.dumps(album_details_requests))
-        json_result = json.loads(json_result)
-        for single_result in json_result:
-            result = single_result.get('result')
-            if result:
-                album_details = result.get('albumdetails')
-                if album_details and album_details not in albums:
-                    albums.append(album_details)
-    return albums
-
-
-def build_entity_map(textures, id_albums_added):
-    entities_by_type = {}
-    id_artists = set()
-
-    # prendo gli album recenti
-    last_albums_added = get_albums_by_ids(id_albums_added)
-
-    # prendo le canzoni recenti
-    last_songs_added = []
-
-    if id_albums_added:
-        songs_by_album = get_songs_by_albums(id_albums_added)
-        if songs_by_album:
-            for id_album in id_albums_added:
-                if songs_by_album.get(id_album):
-                    for song in songs_by_album.get(id_album):
-                        if song not in last_songs_added:
-                            last_songs_added.append(song)
-
-    # processo gli album
-    if last_albums_added:
-        albums_to_process = []
-        for album in last_albums_added:
-            id_artists.update(album.get('artistid'))
-            thumbnail_url = album.get('thumbnail')
-            arts = album.get('art')
-            entity = {}
-            if thumbnail_url and thumbnail_url not in textures:
-                entity = {'id': album.get('albumid'), 'label': album.get('label'), 'thumbnail': thumbnail_url}
-            for art_key in arts.keys():
-                if art_key.startswith('thumb') and art_key != 'thumbnail':
-                    entity[art_key] = arts.get(art_key)
-            if entity not in albums_to_process:
-                albums_to_process.append(entity)
-        entities_by_type['album'] = albums_to_process
-
-    # processo i brani
-    if last_songs_added:
-        tracks_to_process = []
-        for track in last_songs_added:
-            id_artists.update(track.get('artistid'))
-            thumbnail_url = track.get('thumbnail')
-            if thumbnail_url and thumbnail_url in textures:
-                entity = {'id': track.get('songid'), 'label': track.get('label'), 'thumbnail': thumbnail_url}
-                if entity not in tracks_to_process:
-                    tracks_to_process.append(entity)
-        entities_by_type['song'] = tracks_to_process
-
-    # gli artisti
-    if id_artists:
-        artists_to_process = []
-        artists = get_artists(id_artists)
-        for artist in artists:
-            thumbnail_url = artist.get('thumbnail')
-            if thumbnail_url in textures:
-                entity = {'id': artist.get('artistid'), 'label': artist.get('label'), 'thumbnail': thumbnail_url}
-                if entity not in artists_to_process:
-                    artists_to_process.append(entity)
-        entities_by_type['artist'] = artists_to_process
-
-    return entities_by_type
+def get_textures_id(id_albums):
+    """Id in cache delle copertine di album e brani da rileggere. Quelle con la versione nell'url (?v=hash) restano:
+    se l'immagine cambia cambia anche l'url, e quello nuovo lo scarica art preloader."""
+    arts_query = '''
+                 SELECT art.url, COALESCE(song.idAlbum, art.media_id) AS idAlbum
+                 FROM art
+                          LEFT JOIN song ON art.media_type = 'song' AND song.idSong = art.media_id
+                 WHERE art.media_type IN ('album', 'song')
+                   AND art.type LIKE 'thumb%'
+                   AND art.url NOT LIKE '%?v=%' '''
+    id_albums = set(id_albums)
+    urls = {url for (url, id_album) in db_scan.connect_and_execute_to_local_db(db_scan.music_db, arts_query)
+            if id_album in id_albums}
+    textures = db_scan.connect_and_execute_to_local_db(db_scan.texture_db, 'SELECT id, url FROM texture')
+    return [id_texture for (id_texture, url) in textures if url in urls]
 
 
 def refresh_textures(paths, exec_mode, paths_from_params):
     id_albums = db_scan.get_album_ids_by_paths(paths)
     # con init non ci sono album da ricaricare. Ai loghi delle etichette pensa label preloader
-    entities_by_type = build_entity_map(set(get_textures()), id_albums) if id_albums else {}
-
-    progress = xbmcgui.DialogProgressBG()
-    progress.create(addon_name)
-    try:
-        total_types_to_process = len(entities_by_type.keys())
-        for (step, entity_type) in enumerate(entities_by_type.keys(), 1):
-            msg = ''
-            if entity_type == 'album':
-                msg = 'Processing Albums'
-            elif entity_type == 'song':
-                msg = 'Processing Songs'
-            elif entity_type == 'artist':
-                msg = 'Processing Artists'
-            progress.update(message=msg)
-            entities = entities_by_type.get(entity_type)
-            textures_to_refresh = []
-            for entity in entities:
-                for entity_field in entity.keys():
-                    if entity_field.startswith('thumb'):
-                        thumbnail = entity.get(entity_field)
-                        if thumbnail and thumbnail not in textures_to_refresh:
-                            textures_to_refresh.append(thumbnail)
-            if textures_to_refresh:
-                textures_id = get_textures_id(textures_to_refresh)
-                if textures_id:
-                    remove_textures(textures_id)
-            percentuale = (step / total_types_to_process) * 100
-            progress.update(percent=int(percentuale))
-    finally:
-        progress.close()
+    textures_id = get_textures_id(id_albums) if id_albums else []
+    if textures_id:
+        remove_textures(textures_id)
     # cartella inesistente: Kodi non legge file, ma a fine scansione ricontrolla se la libreria ha contenuti
     scan_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.Scan", "id": "1",
                     "params": {"directory": "/script.texture.refresh", "showdialogs": False}}
