@@ -31,6 +31,8 @@ sqlite_params_limit = 999
 smb_safe_chars = '()!'
 non_alphabetical_folder = 'NSP'
 allowed_files = ('.jpg', '.jpeg', '.png')
+# {'A/logo.jpg': [dimensione, data]}, lo aggiorna acidzab-music-suite a ogni modifica dei loghi
+central_index_path = f'{central_etichette_path}loghi.json'
 
 
 def log(msg):
@@ -207,6 +209,29 @@ def get_label_paths_from_location(location):
         for directory, (_, files) in zip(dirs, listings):
             if files:
                 labels[directory] = files
+    return labels
+
+
+def read_central_index():
+    try:
+        with xbmcvfs.File(central_index_path) as index_file:
+            return json.loads(index_file.read())
+    except ValueError:
+        log('Indice dei loghi assente o non valido, li controllo uno a uno')
+        return {}
+
+
+def get_central_labels(central_index, use_webdav):
+    if not central_index:
+        labels = get_label_paths_from_location(central_etichette_path)
+        # i file nella radice, come l'indice, non sono loghi
+        labels.pop(central_etichette_path, None)
+        return labels
+    labels = {}
+    for path in central_index:
+        # nomi codificati come li elenca la sorgente webdav
+        directory, file = (db_scan.encode_string(path) if use_webdav else path).rsplit('/', 1)
+        labels.setdefault(directory, []).append(file)
     return labels
 
 
@@ -394,17 +419,22 @@ def get_potential_filenames_from_labels_to_process(labels_to_process):
     return potential_filenames
 
 
-def copy_changed_logo(central_path, local_path):
-    central_stat, local_stat = xbmcvfs.Stat(central_path), xbmcvfs.Stat(local_path)
+def is_logo_changed(central_size, central_time, local_path):
     # la data locale è quella della copia: un logo cambiato dopo ha sul centrale una data più recente
-    if central_stat.st_size() == local_stat.st_size() and central_stat.st_mtime() <= local_stat.st_mtime():
+    local_stat = xbmcvfs.Stat(local_path)
+    return central_size != local_stat.st_size() or central_time > local_stat.st_mtime()
+
+
+def copy_changed_logo(central_path, local_path):
+    central_stat = xbmcvfs.Stat(central_path)
+    if not is_logo_changed(central_stat.st_size(), central_stat.st_mtime(), local_path):
         return False
     # sovrascrive senza cancellare prima: se il centrale non risponde resta il logo che c'è
     return xbmcvfs.copy(central_path, local_path)
 
 
 def update_labels(central_labels_dir, albums_to_check, labels_to_check, use_webdav,
-                  labels_by_initial_letter, local_labels):
+                  labels_by_initial_letter, local_labels, logos_checked):
     # uso le chiavi di central labels perchè sono comuni anche con local labels
     # (sarebbero le cartelle per ordine alfabetico)
     progress = xbmcgui.DialogProgressBG()
@@ -450,7 +480,7 @@ def update_labels(central_labels_dir, albums_to_check, labels_to_check, use_webd
     finally:
         progress.close()
 
-    if labels_to_update:
+    if labels_to_update and not logos_checked:
         progress = xbmcgui.DialogProgressBG()
         progress.create(addon_name, "Updating Labels")
         try:
@@ -567,7 +597,8 @@ def preload_labels_on_local_kodi():
         # libreria locale non ancora replicata: proseguendo si cancellerebbero tutte le etichette
         log('Nessuna etichetta nella libreria locale')
         return
-    central_labels = get_label_paths_from_location(central_etichette_path)
+    central_index = read_central_index()
+    central_labels = get_central_labels(central_index, use_webdav)
     library_filenames = {get_label_filename(label) for label in labels}
     labels_by_initial_letter = get_labels_by_initial_letter(labels)
     # inizializzo etichette e il suo relativo nodo
@@ -597,6 +628,7 @@ def preload_labels_on_local_kodi():
                     key = os.path.join(directory, file)
                     labels_to_transfer[key] = source_file_path
 
+    changed_logos = []
     progress = xbmcgui.DialogProgressBG()
     progress.create(addon_name, "Carico i loghi delle case discografiche")
     try:
@@ -606,13 +638,22 @@ def preload_labels_on_local_kodi():
             local_label = unquote(label) if use_webdav else label
             destination_path = os.path.join(etichette_local, local_label)
             has_label = not library_filenames.isdisjoint(get_label_stems(os.path.basename(local_label)))
-            if has_label and local_label not in local_files and destination_path.endswith(allowed_files):
+            if not has_label or not destination_path.endswith(allowed_files):
+                continue
+            index_key = local_label.replace(os.sep, '/')
+            is_changed = (local_label in local_files and index_key in central_index
+                          and is_logo_changed(*central_index[index_key], destination_path))
+            if is_changed or local_label not in local_files:
                 if xbmcvfs.copy(labels_to_transfer.get(label), destination_path):
                     log(f'Copiato da {labels_to_transfer.get(label)} a {destination_path}')
                     percentuale = (step / total_label_to_process) * 100
                     progress.update(percent=int(percentuale), message=label)
+                    if is_changed:
+                        changed_logos.append(f'{etichette_local_special}{index_key}')
     finally:
         progress.close()
+    if changed_logos:
+        cleanup_textures(get_textures(), changed_logos)
 
     # genero gli xml delle etichette
     labels_to_generate = []
@@ -646,7 +687,7 @@ def preload_labels_on_local_kodi():
                 path_to_force = f'library://music/etichette/{local_label_directory}/'
                 force_confluence_wall_view(path_to_force)
         update_labels(central_labels, albums_to_check, labels_to_check, use_webdav, labels_by_initial_letter,
-                      local_labels)
+                      local_labels, bool(central_index))
         if labels_to_check:
             progress.create(addon_name, "Aggiorno la visualizzazione delle label")
             try:
