@@ -38,8 +38,9 @@ def sync_playlists_from_central(db_params):
     def export_playlist(playlist):
         return db_scan.execute_from_subsonic_gateway(db_params, 'exportPlaylist', {'id': playlist.get('id')}, raw=True)
 
-    # la replica parte solo dopo le playlist: ne scarico più di una alla volta
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    # vanno scaricate tutte: la data del gateway non cambia se un brano viene spostato o rinominato.
+    # Più di una alla volta, così ci sono già quando file viewer, a fine replica, ne imposta le viste
+    with ThreadPoolExecutor(max_workers=8) as executor:
         contents = executor.map(export_playlist, central_playlists.values())
         for file_name, content in zip(central_playlists, contents):
             local_file = f'{file_name}.m3u8'
@@ -61,14 +62,15 @@ def sync_playlists_from_central(db_params):
 def sync_library(replica_mode=None):
     log(addon_name)
     db_params = db_scan.get_db_params()
+    # copia i dati dal db centrale senza leggere i file, poi aggiorna copertine e voci della libreria.
+    # RunAddon non ne attende la fine: intanto si scaricano le playlist, che alla replica non servono
+    execute_addon_with_builtin('script.library.replica', replica_mode)
     if db_scan.is_central_playlist_enabled(db_params):
         try:
             sync_playlists_from_central(db_params)
         except Exception as e:
             # le playlist non devono bloccare l'allineamento della libreria
             xbmc.log(f'Sincronizzazione delle playlist non riuscita: {e}', xbmc.LOGERROR)
-    # copia i dati dal db centrale senza leggere i file, poi aggiorna copertine e voci della libreria
-    execute_addon_with_builtin('script.library.replica', replica_mode)
 
 
 def init_music_database():
