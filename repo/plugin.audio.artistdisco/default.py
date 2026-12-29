@@ -79,6 +79,17 @@ def all_artists_light():
     return rpc("AudioLibrary.GetArtists", {"sort": SORT}).get("artists", [])
 
 
+def artists_details(artists):
+    """Dettagli degli artisti con una sola chiamata JSON-RPC in batch; chi non risponde resta con i dati di base."""
+    if not artists:
+        return []
+    reqs = [{"jsonrpc": "2.0", "id": a["artistid"], "method": "AudioLibrary.GetArtistDetails",
+             "params": {"artistid": a["artistid"], "properties": PROPS}} for a in artists]
+    details = {res.get("id"): res.get("result", {}).get("artistdetails")
+               for res in json.loads(xbmc.executeJSONRPC(json.dumps(reqs)))}
+    return [details.get(a["artistid"]) or a for a in artists]
+
+
 def set_view(kind):
     vid = VIEWS.get(xbmc.getSkinDir(), {}).get(kind)
     if not vid:
@@ -137,11 +148,8 @@ def list_letter(letter):
     xbmcplugin.setContent(HANDLE, "artists")
     xbmcplugin.setPluginCategory(HANDLE, xbmc.getLocalizedString(133))
     if letter == ALPHANUMERIC_FOLDER:
-        for a in all_artists_light():
-            if bucket(a["artist"]) == ALPHANUMERIC_FOLDER:
-                add_artist(rpc("AudioLibrary.GetArtistDetails", {
-                    "artistid": a["artistid"], "properties": PROPS}
-                               ).get("artistdetails", a))
+        for a in artists_details([a for a in all_artists_light() if bucket(a["artist"]) == ALPHANUMERIC_FOLDER]):
+            add_artist(a)
     else:
         res = rpc("AudioLibrary.GetArtists", {"properties": PROPS, "sort": SORT,
             "filter": {"field": "artist", "operator": "startswith", "value": letter}})

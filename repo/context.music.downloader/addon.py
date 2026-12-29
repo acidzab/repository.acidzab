@@ -69,6 +69,8 @@ def get_songs_by_playlist(playlist):
 
 
 def download_files(paths, folder_name, use_webdav):
+    """Restituisce il numero di file non scaricati."""
+    failed = 0
     base_path = f'special://masterprofile/library/music'
     if db_params.get('downloadfolder'):
         base_path = db_params.get('downloadfolder')
@@ -94,12 +96,14 @@ def download_files(paths, folder_name, use_webdav):
             file_name_msg = unquote(splitted_path_msg[len(splitted_path_msg) - 1]) if use_webdav else splitted_path_msg[len(splitted_path_msg) - 1]
             destination_path = dl_path + file_name
             destination_path = xbmcvfs.makeLegalFilename(destination_path)
-            if not xbmcvfs.exists(destination_path):
-                xbmcvfs.copy(file_path, destination_path)
+            if not xbmcvfs.exists(destination_path) and not xbmcvfs.copy(file_path, destination_path):
+                failed += 1
+                xbmc.log(f'Download non riuscito: {destination_path}', xbmc.LOGERROR)
             percentuale = (step / total_songs_to_process) * 100
             progress.update(percent=int(percentuale), message=file_name_msg)
     finally:
         progress.close()
+    return failed
 
 
 def main(current_item):
@@ -124,13 +128,17 @@ def main(current_item):
     elif xbmc.getCondVisibility('String.Contains(Container.FolderPath,playlists)') == 1:
         files_to_download.extend(get_songs_by_playlist(current_item.getPath()))
     if files_to_download:
-        download_files(files_to_download, folder_name, use_webdav)
+        failed = download_files(files_to_download, folder_name, use_webdav)
         icon_path = xbmcaddon.Addon().getAddonInfo('path') + '/' + 'icon.png'
         if xbmc.getCondVisibility('String.Contains(Container.FolderPath,playlists)') == 1:
             media_title = folder_name
         else:
             media_title = current_item.getLabel()
-        xbmcgui.Dialog().notification(addon_name, '{0} scaricato con successo!'.format(media_title), icon_path, 5000)
+        if failed:
+            xbmcgui.Dialog().notification(addon_name, f'{media_title}: {failed} file su {len(files_to_download)} non scaricati',
+                                          xbmcgui.NOTIFICATION_ERROR, 5000)
+        else:
+            xbmcgui.Dialog().notification(addon_name, '{0} scaricato con successo!'.format(media_title), icon_path, 5000)
 
 
 if __name__ == '__main__':

@@ -86,8 +86,7 @@ def remove_textures(id_textures):
     for (id_rpc, id_texture) in enumerate(id_textures, 1):
         json_texture_remove_payload = {"jsonrpc": "2.0", "method": "Textures.RemoveTexture", "id": id_rpc,
                                        "params": {"textureid": id_texture}}
-        if json_texture_remove_payload not in textures_requests:
-            textures_requests.append(json_texture_remove_payload)
+        textures_requests.append(json_texture_remove_payload)
     json_result = xbmc.executeJSONRPC(json.dumps(textures_requests))
     json_result = json.loads(json_result)
     return json_result
@@ -175,7 +174,7 @@ def build_label_images_dict(textures, bypass_texture_filter):
 
 def preload_new_labels_on_texture_cache():
     textures_results = get_textures()
-    textures = get_textures_urls(textures_results)
+    textures = set(get_textures_urls(textures_results))
     label_logos = build_label_images_dict(textures, False)
 
     progress = xbmcgui.DialogProgressBG()
@@ -272,23 +271,9 @@ def get_ids_to_refresh(paths, use_webdav):
 
 
 def get_labels():
-    json_payload = {
-        "jsonrpc": "2.0",
-        "method": "AudioLibrary.GetAlbums",
-        "id": "1",
-        "params": {
-            "properties": [
-                "albumlabel"
-            ]
-        }
-    }
-    json_response = db_scan.execute_from_central_kodi_webserver(db_params, json_payload)
-    albums_label = []
-    albums = json_response.get('result').get('albums')
-    for album in albums:
-        if album.get('albumlabel') and album.get('albumlabel') not in albums_label:
-            albums_label.append(album.get('albumlabel'))
-    return sorted(albums_label)
+    # dal db locale, che la replica ha già allineato al centrale. Solo gli album, come AudioLibrary.GetAlbums
+    query = "SELECT DISTINCT strLabel FROM album WHERE strLabel <> '' AND strReleaseType = 'album'"
+    return sorted(label for (label,) in db_scan.connect_and_execute_to_local_db(db_scan.music_db, query))
 
 
 def get_labels_by_initial_letter(labels):
@@ -337,9 +322,10 @@ def update_label_order(label_to_update, labels_by_initial_letter):
     label_value = label_root.find('rule').find('value').text
     label_folder_name = get_label_folder_name(label_value)
     order = get_label_order_number(label_value, labels_by_initial_letter, label_folder_name)
-    log(f'Aggiungo ordine {order} alla label {label_value} (file {label_file_name})')
-    label_root.set('order', str(order))
-    label_etree.write(translated_path, encoding='UTF-8')
+    if label_root.get('order') != str(order):
+        log(f'Aggiungo ordine {order} alla label {label_value} (file {label_file_name})')
+        label_root.set('order', str(order))
+        label_etree.write(translated_path, encoding='UTF-8')
 
 
 def set_icon(label_to_update, icon_to_set):
@@ -374,14 +360,19 @@ def align_icons(generated_nodes):
     icons = {}
     for folder, files in get_label_paths_from_location(etichette_local).items():
         stems = {file.split('.')[0] for file in files if file.endswith('.xml')}
-        logos = sorted(file for file in files if file.endswith(allowed_files))
+        exact_logos, similar_logos = {}, {}
+        for logo in sorted(file for file in files if file.endswith(allowed_files)):
+            logo_stem = logo.split('.')[0]
+            exact_logos.setdefault(logo_stem, logo)
+            # logo con cifre finali: valido solo se unico e se non appartiene a un'altra label
+            if logo_stem not in stems:
+                for label_stem in get_label_stems(logo):
+                    similar_logos.setdefault(label_stem, []).append(logo)
         for file in files:
             if file.endswith('.xml') and file != 'index.xml':
                 stem = file.split('.')[0]
-                exact = [logo for logo in logos if logo.split('.')[0] == stem]
-                # logo con cifre finali: valido solo se unico e se non appartiene a un'altra label
-                similar = [logo for logo in logos if stem in get_label_stems(logo) and logo.split('.')[0] not in stems]
-                logo = exact[0] if exact else similar[0] if len(similar) == 1 else None
+                similar = similar_logos.get(stem, [])
+                logo = exact_logos.get(stem) or (similar[0] if len(similar) == 1 else None)
                 icon = f'{etichette_local_special}{folder}/{logo}' if logo else kodi_label_default_icon
                 node = f'{folder}/{file}'
                 if node in generated_nodes or aligned_icons.get(node) != icon:
@@ -561,10 +552,12 @@ def force_confluence_wall_view_for_labels(label):
 def preload_labels_on_local_kodi():
     labels_to_transfer = {}
     use_webdav = db_params.get('sourcetype') == 'webdav'
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        labels_request = executor.submit(get_labels)
-        central_labels = get_label_paths_from_location(central_etichette_path)
-    labels = labels_request.result()
+    labels = get_labels()
+    if not labels:
+        # libreria locale non ancora replicata: proseguendo si cancellerebbero tutte le etichette
+        log('Nessuna etichetta nella libreria locale')
+        return
+    central_labels = get_label_paths_from_location(central_etichette_path)
     library_filenames = {get_label_filename(label) for label in labels}
     labels_by_initial_letter = get_labels_by_initial_letter(labels)
     # inizializzo etichette e il suo relativo nodo
@@ -573,6 +566,9 @@ def preload_labels_on_local_kodi():
     local_index_node_path = os.path.join(etichette_local, 'index.xml')
     if not xbmcvfs.exists(local_index_node_path):
         init_node(etichette_local, main_node_icon, main_node_label, main_node_order)
+    # letti una volta sola: controllare i file uno a uno è lento
+    local_labels = get_label_paths_from_location(etichette_local)
+    local_files = {os.path.join(folder, file) for folder, files in local_labels.items() for file in files}
     # anche le lettere senza loghi sul centrale devono avere la loro cartella
     sorted_central_labels = sorted(central_labels.keys() | labels_by_initial_letter.keys())
 
@@ -600,7 +596,7 @@ def preload_labels_on_local_kodi():
             local_label = unquote(label) if use_webdav else label
             destination_path = os.path.join(etichette_local, local_label)
             has_label = not library_filenames.isdisjoint(get_label_stems(os.path.basename(local_label)))
-            if has_label and not xbmcvfs.exists(destination_path) and destination_path.endswith(allowed_files):
+            if has_label and local_label not in local_files and destination_path.endswith(allowed_files):
                 if xbmcvfs.copy(labels_to_transfer.get(label), destination_path):
                     log(f'Copiato da {labels_to_transfer.get(label)} a {destination_path}')
                     percentuale = (step / total_label_to_process) * 100
@@ -609,13 +605,11 @@ def preload_labels_on_local_kodi():
         progress.close()
 
     # genero gli xml delle etichette
-    local_labels = get_label_paths_from_location(etichette_local)
     labels_to_generate = []
     for label in labels:
         folder_name = get_label_folder_name(label)
         label_file_name = f'{get_label_filename(label)}.xml'
-        check_path = os.path.join(etichette_local, folder_name, label_file_name)
-        if not xbmcvfs.exists(check_path) and label not in labels_to_generate:
+        if os.path.join(folder_name, label_file_name) not in local_files and label not in labels_to_generate:
             labels_to_generate.append(label)
     progress = xbmcgui.DialogProgressBG()
     progress.create(addon_name, "Genero le case discografiche")

@@ -1,4 +1,5 @@
 import json
+import sqlite3
 
 import xbmc
 import xbmcaddon
@@ -81,22 +82,36 @@ def remove_textures(id_textures):
     for (id_rpc, id_texture) in enumerate(id_textures, 1):
         json_texture_remove_payload = {"jsonrpc": "2.0", "method": "Textures.RemoveTexture", "id": id_rpc,
                                        "params": {"textureid": id_texture}}
-        if json_texture_remove_payload not in textures_requests:
-            textures_requests.append(json_texture_remove_payload)
+        textures_requests.append(json_texture_remove_payload)
     json_result = xbmc.executeJSONRPC(json.dumps(textures_requests))
     json_result = json.loads(json_result)
     return json_result
 
 
 def compact_texture_db():
-    with db_scan.open_local_db(db_scan.texture_db) as sqlite_db:
-        free_pages = sqlite_db.execute('PRAGMA freelist_count').fetchone()[0]
-        pages = sqlite_db.execute('PRAGMA page_count').fetchone()[0]
-    if free_pages > pages * max_free_ratio:
-        db_scan.compact_db(db_scan.texture_db)
+    try:
+        with db_scan.open_local_db(db_scan.texture_db) as sqlite_db:
+            free_pages = sqlite_db.execute('PRAGMA freelist_count').fetchone()[0]
+            pages = sqlite_db.execute('PRAGMA page_count').fetchone()[0]
+        if free_pages > pages * max_free_ratio:
+            db_scan.compact_db(db_scan.texture_db)
+    except sqlite3.Error as e:
+        # le texture sono già state rimosse: se Kodi sta usando il db si compatterà la prossima volta
+        xbmc.log(f'Compattazione delle texture rimandata: {e}', xbmc.LOGWARNING)
+
+
+def has_unused_textures():
+    """Controllo veloce sui db: quasi sempre non c'è nulla da rimuovere e si evita di farsi elencare le texture da Kodi."""
+    textures_query = "SELECT url FROM texture WHERE url NOT LIKE '%addons%' AND url NOT LIKE '%etichette%'"
+    arts_query = "SELECT DISTINCT url FROM art WHERE type LIKE 'thumb%'"
+    art_urls = {url for (url,) in db_scan.connect_and_execute_to_local_db(db_scan.music_db, arts_query)}
+    textures = db_scan.connect_and_execute_to_local_db(db_scan.texture_db, textures_query)
+    return any(url not in art_urls for (url,) in textures)
 
 
 def clean_texture_cache():
+    if not has_unused_textures():
+        return
     textures = get_textures()
     artworks = set(get_arts())
     id_textures_to_remove = [texture.get('textureid') for texture in textures if texture.get('url') not in artworks]
@@ -108,12 +123,14 @@ def clean_texture_cache():
         dialog = xbmcgui.Dialog()
         icon_path = xbmcaddon.Addon().getAddonInfo('path') + '/' + 'icon.png'
         dialog.notification(addon_name, msg, icon_path)
-    builtin_cmd = f'NotifyAll({addon_id}, OnTextureCacheCleaned)'
-    xbmc.executebuiltin(builtin_cmd)
 
 
 if __name__ == '__main__':
     addon_name = xbmcaddon.Addon().getAddonInfo('name')
     addon_id = xbmcaddon.Addon().getAddonInfo('id')
     log(addon_name)
-    clean_texture_cache()
+    try:
+        clean_texture_cache()
+    finally:
+        # music art preloader attende questa notifica senza timeout: va inviata anche in caso di errore
+        xbmc.executebuiltin(f'NotifyAll({addon_id}, OnTextureCacheCleaned)')

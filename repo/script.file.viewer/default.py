@@ -408,6 +408,11 @@ def _cache_single_thumb(path_to_cache, dir_path, img_vfs_url, texture_by_dir):
 
 
 def cache_thumbs(paths_to_cache, progress_bar, texture_by_dir):
+    # si lavora solo sulle cartelle con copertina cambiata o non ancora in cache: riaprirle tutte è lento
+    cached_results = db_scan.connect_and_execute_to_local_db(db_scan.texture_db, 'SELECT url FROM texture')
+    cached_images = {get_kodi_image_path(url) for (url,) in cached_results}
+    paths_to_cache = {dir_path: (message, img_vfs_url) for dir_path, (message, img_vfs_url) in paths_to_cache.items()
+                      if img_vfs_url not in cached_images or texture_by_dir.get(dir_path, ('', ''))[1] != img_vfs_url}
     total = len(paths_to_cache)
     completed = 0
     lock = threading.Lock()

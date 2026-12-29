@@ -1,14 +1,10 @@
 import json
-import os
-import re
 from urllib.parse import unquote
 
 import db_scan
-import unicodedata
 import xbmc
 import xbmcaddon
 import xbmcgui
-import xbmcvfs
 
 addon_name = xbmcaddon.Addon().getAddonInfo('name')
 addon_id = xbmcaddon.Addon().getAddonInfo('id')
@@ -67,8 +63,7 @@ def remove_textures(id_textures):
     for (id_rpc, id_texture) in enumerate(id_textures, 1):
         json_texture_remove_payload = {"jsonrpc": "2.0", "method": "Textures.RemoveTexture", "id": id_rpc,
                                        "params": {"textureid": id_texture}}
-        if json_texture_remove_payload not in textures_requests:
-            textures_requests.append(json_texture_remove_payload)
+        textures_requests.append(json_texture_remove_payload)
     splitted_requests = db_scan.split_json(textures_requests)
     for splitted_request in splitted_requests:
         xbmc.executeJSONRPC(json.dumps(splitted_request))
@@ -147,35 +142,6 @@ def get_textures_id(urls_to_query):
     return textures_id
 
 
-def sanitize(original_string, pattern, replace=""):
-    sanitized_string = re.sub(pattern, replace, original_string)
-    final_sanitized_string = ''.join(c for c in sanitized_string if unicodedata.category(c)[0] != 'C')
-    return final_sanitized_string
-
-
-def get_label_logo_file_name(label_name):
-    label_sanitized = sanitize(label_name, r"\W+").lower().replace(' ', '')
-    logo_file_name = f'{label_sanitized}.jpg'
-    return logo_file_name
-
-
-def get_label_logos(textures):
-    label_logos = {}
-    etichette_base_path = 'special://masterprofile/library/music/etichette/'
-    dirs = xbmcvfs.listdir(os.path.join(etichette_base_path))[0]
-
-    for directory in dirs:
-        dir_path = f'{etichette_base_path + directory}/'
-        files = xbmcvfs.listdir(dir_path)[1]
-        for file in files:
-            if file.endswith('.jpg') or file.endswith('.png'):
-                file_path = f'{etichette_base_path + directory}/{file}'
-                result = db_scan.to_kodi_image_url(file_path)
-                if result in textures:
-                    label_logos[file] = result
-    return label_logos
-
-
 def get_artists(artists_id):
     artists_payload = {
         "jsonrpc": "2.0",
@@ -232,7 +198,7 @@ def get_albums_by_ids(id_albums):
         for (id_rpc, id_album) in enumerate(id_albums, 1):
             json_album_detail_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.GetAlbumDetails", "id": id_rpc,
                                          "params": {"albumid": id_album,
-                                                    "properties": ["art", "thumbnail", "artistid", "albumlabel"]}}
+                                                    "properties": ["art", "thumbnail", "artistid"]}}
             if json_album_detail_payload not in album_details_requests:
                 album_details_requests.append(json_album_detail_payload)
         json_result = xbmc.executeJSONRPC(json.dumps(album_details_requests))
@@ -306,36 +272,13 @@ def build_entity_map(textures, id_albums_added):
                     artists_to_process.append(entity)
         entities_by_type['artist'] = artists_to_process
 
-    # ospite d'eccezione: le label
-    label_logos = get_label_logos(textures)
-    labels = get_labels_to_refresh(last_albums_added)
-    labels_to_process = []
-    for label_name in labels.keys():
-        logo_file_name = labels.get(label_name)
-        logo_texture_path = label_logos.get(logo_file_name)
-        if logo_texture_path and logo_texture_path in textures:
-            label_entity = {'label': label_name, 'thumbnail': logo_texture_path}
-            if label_entity not in labels_to_process:
-                labels_to_process.append(label_entity)
-    entities_by_type['label'] = labels_to_process
-
     return entities_by_type
 
 
-def get_labels_to_refresh(recently_added_albums):
-    labels = {}
-    if recently_added_albums:
-        for recently_added_album in recently_added_albums:
-            album_label = recently_added_album.get('albumlabel')
-            if album_label and album_label not in labels.keys():
-                labels[album_label] = get_label_logo_file_name(album_label)
-    return labels
-
-
 def refresh_textures(paths, exec_mode, paths_from_params):
-    textures = get_textures()
     id_albums = db_scan.get_album_ids_by_paths(paths)
-    entities_by_type = build_entity_map(textures, id_albums)
+    # con init non ci sono album da ricaricare. Ai loghi delle etichette pensa label preloader
+    entities_by_type = build_entity_map(set(get_textures()), id_albums) if id_albums else {}
 
     progress = xbmcgui.DialogProgressBG()
     progress.create(addon_name)
@@ -349,8 +292,6 @@ def refresh_textures(paths, exec_mode, paths_from_params):
                 msg = 'Processing Songs'
             elif entity_type == 'artist':
                 msg = 'Processing Artists'
-            elif entity_type == 'label':
-                msg = 'Processing Recording Labels'
             progress.update(message=msg)
             entities = entities_by_type.get(entity_type)
             textures_to_refresh = []
@@ -375,12 +316,13 @@ def refresh_textures(paths, exec_mode, paths_from_params):
     query_string = ';'.join([f"path={path}" for path in paths_from_params if path])
     base_params = db_scan.encode_string(f'?{query_string}', safe_chars='()!')
     params_with_exec_mode = db_scan.encode_string(f'?{query_string};mode={exec_mode}', safe_chars='()!')
+    # creato prima di avviare gli addon, per non perderne le notifiche
+    monitor = AlignMonitor()
     execute_addon_with_builtin("script.file.viewer", params_with_exec_mode)
     execute_addon_with_builtin("script.music.art.preloader", params_with_exec_mode)
     execute_addon_with_builtin("script.label.preloader", base_params)
     execute_addon_with_builtin("script.alphabetic.library")
     execute_addon_with_builtin("script.genres.preloader")
-    monitor = AlignMonitor()
     if monitor.wait_for_align():
         monitor.reset()
         builtin_cmd = f'NotifyAll({addon_id}, OnTextureRefreshed)'

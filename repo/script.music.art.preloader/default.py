@@ -28,14 +28,6 @@ class CacheCleanerMonitor(xbmc.Monitor):
             self.waitForAbort(0.5)  # controlla ogni 500ms
         return not self.abortRequested()
 
-    def reset(self):
-        """Reset per la prossima scansione"""
-        self.cache_clean_finished = False
-
-
-# percorso delle copertine versionate (<host>/image/<image://... codificato>?v=<sha>|auth=basic)
-KODI_IMAGE_MARKER = '/image/image%3a'
-
 
 def log(msg):
     xbmc.log(str(msg), xbmc.LOGDEBUG)
@@ -54,74 +46,6 @@ def execute_addon_with_rpc(addon_id):
     json_result = xbmc.executeJSONRPC(json.dumps(execute_addon))
     json_result = json.loads(json_result).get('result')
     return json_result
-
-
-def get_textures():
-    json_get_texture_payload = {
-        "jsonrpc": "2.0",
-        "method": "Textures.GetTextures",
-        "id": "1",
-        "params": {
-            "properties": [
-                "url"
-            ],
-            "filter": {
-                "and": [
-                    {
-                        "or": [
-                            {
-                                "field": "url",
-                                "operator": "startswith",
-                                "value": "image://"
-                            },
-                            # copertine versionate servite dal webserver del Kodi centrale
-                            {
-                                "field": "url",
-                                "operator": "contains",
-                                "value": KODI_IMAGE_MARKER
-                            }
-                        ]
-                    },
-                    {
-                        "field": "url",
-                        "operator": "doesnotcontain",
-                        "value": "addons"
-                    },
-                    {
-                        "field": "url",
-                        "operator": "doesnotcontain",
-                        "value": "etichette"
-                    }
-                ]
-            }
-        }
-    }
-    json_result = xbmc.executeJSONRPC(json.dumps(json_get_texture_payload))
-    textures_res = json.loads(json_result).get('result').get('textures')
-    textures_urls = []
-    for texture in textures_res:
-        textures_urls.append(texture.get('url'))
-    return textures_urls
-
-
-def get_artists(artists_id):
-    artists_payload = {
-        "jsonrpc": "2.0",
-        "method": "AudioLibrary.GetArtists",
-        "id": "1",
-        "params": {
-            "properties": [
-                "thumbnail"
-            ]
-        }
-    }
-    json_result = xbmc.executeJSONRPC(json.dumps(artists_payload))
-    json_result = json.loads(json_result).get('result')
-    artists = json_result.get('artists')
-    filtered_artists = list(
-        filter(lambda artist: artists_id and artist.get('thumbnail') != '' and artist.get('artistid') in artists_id,
-               artists))
-    return filtered_artists
 
 
 def get_missing_arts():
@@ -145,129 +69,6 @@ def get_missing_arts():
             thumbnail = url if url.startswith('image://') else db_scan.to_kodi_image_url(url)
             missing_arts.setdefault(media_type, []).append({'label': label, 'thumbnail': thumbnail})
     return missing_arts
-
-
-def get_songs_by_albums(id_albums):
-    song_requests = []
-    for (id_rpc, id_album) in enumerate(id_albums, 1):
-        json_get_song_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.GetSongs", "id": id_rpc,
-                                 "params": {"properties": ["albumid", "artistid", "thumbnail"],
-                                            "filter": {"albumid": id_album}}}
-        if json_get_song_payload not in song_requests:
-            song_requests.append(json_get_song_payload)
-    json_result = xbmc.executeJSONRPC(json.dumps(song_requests))
-    json_songs = json.loads(json_result)
-    songs_by_album = {}
-    for json_song in json_songs:
-        json_result = json_song.get('result')
-        if json_result:
-            songs = json_result.get('songs')
-            if songs:
-                for song in songs:
-                    album_songs = songs_by_album.get(song.get('albumid'))
-                    if not album_songs:
-                        album_songs = []
-                    album_songs.append(song)
-                    songs_by_album[song.get('albumid')] = album_songs
-    return songs_by_album
-
-
-def get_albums_by_ids(id_albums):
-    album_details_requests = []
-    albums = []
-    if id_albums:
-        for (id_rpc, id_album) in enumerate(id_albums, 1):
-            json_album_detail_payload = {"jsonrpc": "2.0", "method": "AudioLibrary.GetAlbumDetails", "id": id_rpc,
-                                         "params": {"albumid": id_album,
-                                                    "properties": ["art", "artistid", "albumlabel", "thumbnail"]}}
-            if json_album_detail_payload not in album_details_requests:
-                album_details_requests.append(json_album_detail_payload)
-        json_result = xbmc.executeJSONRPC(json.dumps(album_details_requests))
-        json_result = json.loads(json_result)
-        for single_result in json_result:
-            result = single_result.get('result')
-            if result:
-                album_details = result.get('albumdetails')
-                if album_details and album_details not in albums:
-                    albums.append(album_details)
-    return albums
-
-
-def build_entity_map_by_entities(artists, albums, songs, textures):
-    entities_by_type = {}
-    # processo gli album
-    if albums:
-        albums_to_process = []
-        for album in albums:
-            thumbnail_url = album.get('thumbnail')
-            arts = album.get('art')
-            entity = {}
-            if thumbnail_url and thumbnail_url not in textures:
-                entity = {'id': album.get('albumid'), 'label': album.get('label'), 'thumbnail': thumbnail_url}
-            for art_key in arts.keys():
-                if art_key.startswith('thumb') and art_key != 'thumbnail':
-                    entity[art_key] = arts.get(art_key)
-            if entity not in albums_to_process:
-                albums_to_process.append(entity)
-        entities_by_type['album'] = albums_to_process
-
-    # processo i brani
-    if songs:
-        tracks_to_process = []
-        for track in songs:
-            thumbnail_url = track.get('thumbnail')
-            if thumbnail_url and thumbnail_url not in textures:
-                entity = {'id': track.get('songid'), 'label': track.get('label'), 'thumbnail': thumbnail_url}
-                if entity not in tracks_to_process:
-                    tracks_to_process.append(entity)
-        entities_by_type['song'] = tracks_to_process
-
-    # dulcis in fundo gli artisti
-    if artists:
-        artists_to_process = []
-        for artist in artists:
-            thumbnail_url = artist.get('thumbnail')
-            if thumbnail_url not in textures:
-                entity = {'id': artist.get('artistid'), 'label': artist.get('label'), 'thumbnail': thumbnail_url}
-                if entity not in artists_to_process:
-                    artists_to_process.append(entity)
-        entities_by_type['artist'] = artists_to_process
-
-    return entities_by_type
-
-
-def build_entity_map(id_albums, textures):
-    id_artists = set()
-    # prendo gli album recenti
-    last_albums_added = get_albums_by_ids(id_albums)
-
-    # prendo le canzoni recenti
-    last_songs_added = []
-
-    # prendo gli artisti
-    artists = []
-
-    if id_albums:
-        songs_by_album = get_songs_by_albums(id_albums)
-        if songs_by_album:
-            for id_album in id_albums:
-                if songs_by_album.get(id_album):
-                    for song in songs_by_album.get(id_album):
-                        if song not in last_songs_added:
-                            last_songs_added.append(song)
-
-    if last_albums_added:
-        for album in last_albums_added:
-            id_artists.update(album.get('artistid'))
-
-    if last_songs_added:
-        for track in last_songs_added:
-            id_artists.update(track.get('artistid'))
-
-    if id_artists:
-        artists = get_artists(id_artists)
-
-    return build_entity_map_by_entities(artists, last_albums_added, last_songs_added, textures)
 
 
 def _cache_single_texture(entity_name, thumbnail):
@@ -328,44 +129,20 @@ def cache_medias_textures(entities_by_type):
         progress.close()
 
 
-def preload_on_texture_cache():
-    db_params = db_scan.get_db_params()
-    paths_from_params = db_scan.get_paths_from_params()
-    use_webdav = db_params.get('sourcetype') == 'webdav'
-    textures = get_textures()
-    added_paths = []
-    if paths_from_params:
-        for path in paths_from_params:
-            path = db_scan.convert_from_smb_to_davs(path) if use_webdav else path
-            if path not in added_paths:
-                added_paths.append(path)
-    id_albums = db_scan.get_album_ids_by_paths(added_paths)
-    entities_by_type = build_entity_map(id_albums, textures)
-    cache_medias_textures(entities_by_type)
-    execute_addon_with_rpc("script.texture.cache.cleaner")
-    monitor = CacheCleanerMonitor()
-    if monitor.wait_for_cache_clean():
-        xbmc.log('Pulizia della cache delle texture completata', xbmc.LOGINFO)
-        monitor.reset()
-        builtin_cmd = f'NotifyAll({addon_id}, OnArtsPreloaded)'
-        xbmc.executebuiltin(builtin_cmd)
-
-
-def init_music_cache():
+def preload_music_cache():
+    # anche dopo una scansione: texture refresh ha già tolto dalla cache le copertine da ricaricare
     cache_medias_textures(get_missing_arts())
-    execute_addon_with_rpc("script.texture.cache.cleaner")
+    # creato prima di avviare il cleaner, per non perderne la notifica
     monitor = CacheCleanerMonitor()
+    execute_addon_with_rpc("script.texture.cache.cleaner")
     if monitor.wait_for_cache_clean():
         xbmc.log('Pulizia della cache delle texture completata', xbmc.LOGINFO)
-        monitor.reset()
-        builtin_cmd = f'NotifyAll({addon_id}, OnArtsPreloaded)'
-        xbmc.executebuiltin(builtin_cmd)
 
 
 if __name__ == '__main__':
     log(addon_name)
-    exec_mode = db_scan.get_exec_mode() if db_scan.get_exec_mode() else 'init'
-    if exec_mode == 'init':
-        init_music_cache()
-    else:
-        preload_on_texture_cache()
+    try:
+        preload_music_cache()
+    finally:
+        # texture refresh attende questa notifica senza timeout: va inviata anche in caso di errore
+        xbmc.executebuiltin(f'NotifyAll({addon_id}, OnArtsPreloaded)')

@@ -46,6 +46,16 @@ def encode_string(string_to_encode, safe_chars='()!'):
     return encoded_string
 
 
+# riscrivere a ogni avvio due file per genere è lento: quasi sempre sono già giusti
+def write_if_changed(destination_path, content):
+    if xbmcvfs.exists(destination_path):
+        with xbmcvfs.File(destination_path) as current_file:
+            if current_file.read() == content:
+                return
+    with xbmcvfs.File(destination_path, 'w') as genre_file:
+        genre_file.write(content)
+
+
 def generate_genres_folder_node(genre, order, filename_by_genre):
     genre_name = genre.get('label')
     file_name = filename_by_genre.get(genre_name)
@@ -80,8 +90,7 @@ def generate_genres_folder_node(genre, order, filename_by_genre):
     path = ET.SubElement(node, 'path')
     path.text = folder_path
     genre_xml = minidom.parseString(ET.tostring(node, encoding='UTF-8')).toprettyxml()
-    with xbmcvfs.File(destination_path, 'w') as genre_file:
-        genre_file.write(genre_xml)
+    write_if_changed(destination_path, genre_xml)
 
 
 def generate_genre_smart_playlist(genre, filename_by_genre):
@@ -95,8 +104,7 @@ def generate_genre_smart_playlist(genre, filename_by_genre):
     value = ET.SubElement(rule, 'value')
     value.text = genre_name
     genre_xml = minidom.parseString(ET.tostring(node, encoding='UTF-8')).toprettyxml()
-    with xbmcvfs.File(destination_path, 'w') as genre_file:
-        genre_file.write(genre_xml)
+    write_if_changed(destination_path, genre_xml)
 
 
 def init_genres_node():
