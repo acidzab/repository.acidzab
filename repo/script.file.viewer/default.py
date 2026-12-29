@@ -325,7 +325,8 @@ def get_thumbs_to_cache(id_albums, exec_mode,
                     continue
                 encoded_image = get_kodi_image_path(url)
                 message = f'{path}' if not use_webdav else f'{unquote(path)}'
-                thumbs_to_cache[encoded_image] = (message, path)
+                # chiave la cartella e non l'immagine: più cartelle dello stesso album possono avere la stessa copertina
+                thumbs_to_cache[path] = (message, encoded_image)
     return thumbs_to_cache
 
 
@@ -415,17 +416,16 @@ def cache_thumbs(paths_to_cache, progress_bar, texture_by_dir):
         futures = {
             executor.submit(
                 _cache_single_thumb,
-                path,
-                paths_to_cache[path][1],  # dir_path
-                path,  # img_vfs_url
+                img_vfs_url,
+                dir_path,
+                img_vfs_url,
                 texture_by_dir
-            ): path
-            for path in paths_to_cache
+            ): message
+            for dir_path, (message, img_vfs_url) in paths_to_cache.items()
         }
 
         for future in as_completed(futures):
-            path, success = future.result()
-            message = paths_to_cache[path][0]
+            message = futures[future]
 
             with lock:
                 completed += 1
