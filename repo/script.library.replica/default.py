@@ -3,6 +3,7 @@ import os
 import sqlite3
 import sys
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
 import requests
@@ -144,6 +145,17 @@ def get_local_art_checksums(sqlite_db):
             GROUP BY media_type, block''')}
 
 
+def get_unchanged_ids(sqlite_db, central_checksums):
+    """Id delle entità identiche al centrale, da non riscaricare. Stessa somma di replica_id_checksums.sql del gateway."""
+    unchanged_ids = {}
+    for entity in delta_entities:
+        table, id_col = entities[entity]
+        ids = [row[0] for row in sqlite_db.execute(f'SELECT {id_col} FROM {table}')]
+        if central_checksums.get(entity) == f"{len(ids)}-{sum(zlib.crc32(b'%d' % local_id) for local_id in ids)}":
+            unchanged_ids[entity] = ids
+    return unchanged_ids
+
+
 def download_changed_arts(gateway, stage, columns, local_checksums):
     """Scarica solo i blocchi di art diversi da quelli locali: gli altri li aggiunge add_unchanged_blocks."""
     central_checksums = {(row['media_type'], row['block']): row['checksum']
@@ -223,17 +235,19 @@ def insert_rows(stage, columns, table, rows):
                       [[None if row[name] == '' else row[name] for name in columns[table]] for row in rows])
 
 
-def download(gateway, stage, columns, modified_since, saved_checksums, local_art_checksums, use_webdav, db_params,
-             progress):
+def download(gateway, stage, columns, modified_since, saved_checksums, local_art_checksums, unchanged_ids, use_webdav,
+             db_params, progress):
     """Restituisce i checksum di art e path; quelle uguali a saved_checksums non vengono scaricate."""
-    checksums = {}
+    checksums, small_pages = {}, {}
     for table, names in columns.items():
         stage.execute(f"CREATE TABLE {table} ({', '.join(names)})")
     stage.execute('CREATE TABLE ids (entity, id, PRIMARY KEY (entity, id)) WITHOUT ROWID')
     if modified_since:
         # prima delle pagine: un id mancante sia in locale sia tra le modifiche indica un client disallineato
-        for entity in delta_entities:
-            ids = gateway.get(f'{entity}/ids')
+        with ThreadPoolExecutor(max_workers=len(delta_entities)) as executor:
+            all_ids = list(executor.map(lambda name: unchanged_ids.get(name) or gateway.get(f'{name}/ids'),
+                                        delta_entities))
+        for entity, ids in zip(delta_entities, all_ids):
             if not ids:
                 raise ReplicaError(f'Il gateway non ha restituito {entity}')
             stage.executemany('INSERT INTO ids VALUES (?, ?)', ((entity, central_id) for central_id in ids))
@@ -241,7 +255,11 @@ def download(gateway, stage, columns, modified_since, saved_checksums, local_art
         progress.update(index * 90 // len(entities), message=f'Scarico {entity}')
         if entity == 'paths':
             # letti dopo i brani: se nel frattempo ne sono nati in cartelle nuove, il checksum di path è già cambiato
-            checksums = get_checksums(gateway, use_webdav, db_params)
+            # generi e ruoli, poche righe e indipendenti tra loro, si scaricano nel frattempo
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                small_pages = {name: executor.submit(lambda name=name: list(gateway.pages(name, None)))
+                               for name in ('genres', 'roles')}
+                checksums = get_checksums(gateway, use_webdav, db_params)
         table = entities[entity][0]
         if table in checksums and checksums[table] == saved_checksums.get(table):
             if table == 'path':
@@ -257,7 +275,8 @@ def download(gateway, stage, columns, modified_since, saved_checksums, local_art
         if entity == 'arts' and modified_since:
             download_changed_arts(gateway, stage, columns, local_art_checksums)
             continue
-        for page in gateway.pages(entity, modified_since):
+        pages = small_pages[entity].result() if entity in small_pages else gateway.pages(entity, modified_since)
+        for page in pages:
             for table, rows in page.items():
                 # le art si copiano dalla loro entità: possono cambiare senza toccare dateModified
                 if table == 'art' and entity != 'arts':
@@ -514,9 +533,11 @@ def compact_local_db(full):
 def replicate(full, refresh_all, central_paths, progress, monitor):
     db_params = db_scan.get_db_params()
     use_webdav = db_params.get('sourcetype') == 'webdav'
-    check_no_scan(db_params)
     gateway = Gateway(db_params)
-    state = gateway.get('state')
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        state_request = executor.submit(gateway.get, 'state')
+        check_no_scan(db_params)
+    state = state_request.result()
     local_db_name = os.path.basename(db_scan.get_db_path(db_scan.music_db))
     if local_db_name != f"MyMusic{state['schemaVersion']}.db":
         raise ReplicaError(f"Versioni diverse: centrale {state['schemaVersion']}, locale {local_db_name}")
@@ -528,6 +549,8 @@ def replicate(full, refresh_all, central_paths, progress, monitor):
         columns = {table: [column['name'] for column in sqlite_db.execute(f'PRAGMA table_info({table})')]
                    for table in tables}
         local_art_checksums = get_local_art_checksums(sqlite_db)
+        # i gateway non aggiornati non mandano idChecksums: si scaricano tutti gli id
+        unchanged_ids = get_unchanged_ids(sqlite_db, state.get('idChecksums') or {})
     modified_since = saved_state.get('modifiedSince')
     full = not modified_since
     # la copia completa e l'allineamento di una cartella riscaricano tutto, così correggono anche le differenze locali.
@@ -543,7 +566,7 @@ def replicate(full, refresh_all, central_paths, progress, monitor):
         # si scarica tutto prima di toccare il db musicale, che così resta bloccato solo per la copia finale
         with closing(sqlite3.connect(stage_path)) as stage:
             checksums = download(gateway, stage, columns, modified_since, saved_checksums, local_art_checksums,
-                                 use_webdav, db_params, progress)
+                                 unchanged_ids, use_webdav, db_params, progress)
         # le tabelle non scaricate sono vuote nello stage: vanno lasciate come sono
         columns = {table: names for table, names in columns.items()
                    if table not in checksums or checksums[table] != saved_checksums.get(table)}
