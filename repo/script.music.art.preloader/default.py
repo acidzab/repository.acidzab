@@ -124,27 +124,27 @@ def get_artists(artists_id):
     return filtered_artists
 
 
-def get_all_medias(api_name, media_type, start, end):
-    # media_type corrisponde al nome dell'array di risultato quindi: albums, artists, songs
-    media_payload = {
-        "jsonrpc": "2.0",
-        "method": f"AudioLibrary.{api_name}",
-        "id": "1",
-        "params": {
-            "properties": [
-                "thumbnail",
-                "art"
-            ],
-            "limits": {
-                "start": start,
-                "end": end
-            }
-        }
-    }
-    json_result = xbmc.executeJSONRPC(json.dumps(media_payload))
-    json_result = json.loads(json_result).get('result')
-    medias = json_result.get(media_type)
-    return medias
+def get_missing_arts():
+    """Copertine della libreria non ancora in cache, una sola volta ciascuna, divise per tipo di media."""
+    arts_query = '''
+                 SELECT art.media_type, art.url, COALESCE(album.strAlbum, artist.strArtist, song.strTitle, '') AS label
+                 FROM art
+                          LEFT JOIN album ON art.media_type = 'album' AND album.idAlbum = art.media_id
+                          LEFT JOIN artist ON art.media_type = 'artist' AND artist.idArtist = art.media_id
+                          LEFT JOIN song ON art.media_type = 'song' AND song.idSong = art.media_id
+                 WHERE art.type LIKE 'thumb%'
+                   AND art.media_type IN ('album', 'artist', 'song')
+                   AND art.url != ''
+                 GROUP BY art.url'''
+    # dal db e non da Textures.GetTextures: gli url sono in chiaro come in art e ci sono anche quelli esterni
+    cached_results = db_scan.connect_and_execute_to_local_db(db_scan.texture_db, 'SELECT url FROM texture')
+    cached_urls = {url for (url,) in cached_results}
+    missing_arts = {}
+    for (media_type, url, label) in db_scan.connect_and_execute_to_local_db(db_scan.music_db, arts_query):
+        if url not in cached_urls:
+            thumbnail = url if url.startswith('image://') else db_scan.to_kodi_image_url(url)
+            missing_arts.setdefault(media_type, []).append({'label': label, 'thumbnail': thumbnail})
+    return missing_arts
 
 
 def get_songs_by_albums(id_albums):
@@ -351,39 +351,8 @@ def preload_on_texture_cache():
         xbmc.executebuiltin(builtin_cmd)
 
 
-def preload_all_music_cache(api_name, media_type, textures):
-    if media_type == 'albums':
-        per_page = 1174
-    elif media_type == 'songs':
-        per_page = 1759
-    elif media_type == 'artists':
-        per_page = 1155
-    start = 0
-    end = per_page
-    medias_to_process = True
-    artists = []
-    albums = []
-    songs = []
-    while medias_to_process:
-        medias = get_all_medias(api_name, media_type, start, end)
-        medias_to_process = medias and len(medias) > 0
-        if media_type == 'artists':
-            artists = medias
-        elif media_type == 'albums':
-            albums = medias
-        elif media_type == 'songs':
-            songs = medias
-        entities_by_type = build_entity_map_by_entities(artists, albums, songs, textures)
-        cache_medias_textures(entities_by_type)
-        start = end
-        end += per_page
-
-
 def init_music_cache():
-    textures = get_textures()
-    preload_all_music_cache('GetArtists', 'artists', textures)
-    preload_all_music_cache('GetAlbums', 'albums', textures)
-    preload_all_music_cache('GetSongs', 'songs', textures)
+    cache_medias_textures(get_missing_arts())
     execute_addon_with_rpc("script.texture.cache.cleaner")
     monitor = CacheCleanerMonitor()
     if monitor.wait_for_cache_clean():
