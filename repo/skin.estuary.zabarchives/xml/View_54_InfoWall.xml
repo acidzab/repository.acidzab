@@ -49,6 +49,8 @@
 		<param name="sub_label">$INFO[ListItem.Title]</param>
 		<param name="single_label">$INFO[ListItem.Label]</param>
 		<param name="focused">false</param>
+		<param name="thumb_diffuse"></param>
+		<param name="thumb_bordersize">20</param>
 		<definition>
 			<control type="image">
 				<top>0</top>
@@ -74,9 +76,9 @@
 				<top>0</top>
 				<width>316</width>
 				<height>316</height>
-				<texture fallback="$PARAM[fallback_image]" background="true">$VAR[InfoWallThumbVar]</texture>
-				<aspectratio>keep</aspectratio>
-				<bordersize>20</bordersize>
+				<texture fallback="$PARAM[fallback_image]" background="true" diffuse="$PARAM[thumb_diffuse]">$VAR[InfoWallThumbVar]</texture>
+				<aspectratio scalediffuse="false">keep</aspectratio>
+				<bordersize>$PARAM[thumb_bordersize]</bordersize>
 			</control>
 			<control type="textbox">
 				<left>28</left>

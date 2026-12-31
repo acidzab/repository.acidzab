@@ -28,6 +28,8 @@
 						<top>150</top>
 						<include content="InfoWallMusicLayout">
 							<param name="fallback_image" value="DefaultMusicSongs.png" />
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
 						</include>
 					</control>
 				</itemlayout>
@@ -39,6 +41,8 @@
 						<animation effect="zoom" start="110" end="100" time="200" tween="sine" easing="inout" center="160,350">UnFocus</animation>
 						<include content="InfoWallMusicLayout">
 							<param name="fallback_image" value="DefaultMusicSongs.png" />
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
 							<param name="focused" value="true" />
 						</include>
 					</control>
@@ -54,14 +58,15 @@
 					<bordertexture border="21" infill="false">overlays/shadow.png</bordertexture>
 					<bordersize>20</bordersize>
 				</control>
+				<!-- 10px in più per lato, tagliati dal diffuse: nelle finestre non 16:9 le copertine quadrate riempiono comunque il riquadro -->
 				<control type="image">
-					<left>20</left>
-					<top>20</top>
-					<width>660</width>
-					<height>660</height>
-					<aspectratio>keep</aspectratio>
+					<left>10</left>
+					<top>10</top>
+					<width>680</width>
+					<height>680</height>
+					<aspectratio scalediffuse="false">keep</aspectratio>
 					<fadetime>300</fadetime>
-					<texture fallback="DefaultMusicSongs.png" background="true">$INFO[ListItem.Icon]</texture>
+					<texture fallback="DefaultMusicSongs.png" background="true" diffuse="overlays/cover-crop.png">$INFO[ListItem.Icon]</texture>
 				</control>
 				<control type="label">
 					<top>720</top>
