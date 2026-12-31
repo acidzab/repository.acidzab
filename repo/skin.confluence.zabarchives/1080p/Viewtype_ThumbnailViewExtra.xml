@@ -158,8 +158,8 @@
 		</control>
 	</include>
 	<variable name="ThumbnailViewExtraInfo">
-		<value condition="String.IsEqual(ListItem.Artist,ListItem.Label)">$INFO[ListItem.Year]$INFO[ListItem.Genre, • ]</value>
-		<value condition="!String.IsEmpty(ListItem.Artist)">$INFO[ListItem.Artist]$INFO[ListItem.Year, • ]$INFO[ListItem.Genre, • ]</value>
-		<value>$INFO[ListItem.Year]$INFO[ListItem.Genre, • ]</value>
+		<value condition="String.IsEqual(ListItem.Artist,ListItem.Label)">$INFO[ListItem.Genre]</value>
+		<value condition="!String.IsEmpty(ListItem.Artist)">$INFO[ListItem.Artist]$INFO[ListItem.Genre, • ]</value>
+		<value>$INFO[ListItem.Genre]</value>
 	</variable>
 </includes>

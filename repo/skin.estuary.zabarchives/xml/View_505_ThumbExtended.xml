@@ -84,7 +84,7 @@
 					<scroll>true</scroll>
 					<textcolor>grey</textcolor>
 					<shadowcolor>text_shadow</shadowcolor>
-					<label>$INFO[ListItem.Artist]$INFO[ListItem.Year, [COLOR border_alpha]&#8226;[/COLOR] ]$INFO[ListItem.Genre, [COLOR border_alpha]&#8226;[/COLOR] ]</label>
+					<label>$INFO[ListItem.Artist]$INFO[ListItem.Genre, [COLOR border_alpha]&#8226;[/COLOR] ]</label>
 				</control>
 			</control>
 		</control>
