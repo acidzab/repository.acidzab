@@ -74,6 +74,18 @@
 					<shadowcolor>text_shadow</shadowcolor>
 					<label>$INFO[ListItem.Label]</label>
 				</control>
+				<control type="label">
+					<top>765</top>
+					<width>700</width>
+					<height>40</height>
+					<font>font12</font>
+					<align>center</align>
+					<aligny>center</aligny>
+					<scroll>true</scroll>
+					<textcolor>grey</textcolor>
+					<shadowcolor>text_shadow</shadowcolor>
+					<label>$INFO[ListItem.Artist]$INFO[ListItem.Year, [COLOR border_alpha]&#8226;[/COLOR] ]$INFO[ListItem.Genre, [COLOR border_alpha]&#8226;[/COLOR] ]</label>
+				</control>
 			</control>
 		</control>
 	</include>
