@@ -15,4 +15,24 @@
         <reset>Player.Seeking | Player.Forwarding | Player.Rewinding | Player.HasPerformedSeek(1)</reset>
         <stop>Integer.IsGreaterOrEqual(Skin.TimerElapsedSecs(1109_topbaroverlay),5) | Player.Playing</stop>
     </timer>
+    <timer>
+        <name>recentlyaddedalbums_newfirst</name>
+        <description>Kodi keeps the old album selected when a new one enters at the top, leaving the new one hidden on the left: scroll the row back to it, unless the user is browsing the row</description>
+        <start>Window.IsActive(home) + !System.HasActiveModalDialog + [!Control.HasFocus(7200) | System.IdleTime(5)] + !String.IsEmpty(Container(7200).ListItemAbsolute(0).DBID) + !String.IsEqual(Container(7200).ListItemAbsolute(0).DBID,Window(home).Property(recentlyaddedalbums_first))</start>
+        <stop>!Window.IsActive(home) | String.IsEqual(Container(7200).ListItemAbsolute(0).DBID,Window(home).Property(recentlyaddedalbums_first))</stop>
+        <!-- CurrentItem is 1-based: the first move wraps to the last item, the second wraps back to the first -->
+        <onstart condition="!String.IsEqual(Container(7200).ListItemPosition(0).DBID,Container(7200).ListItemAbsolute(0).DBID)">Control.Move(7200,-$INFO[Container(7200).CurrentItem])</onstart>
+        <onstart condition="!String.IsEqual(Container(7200).ListItemPosition(0).DBID,Container(7200).ListItemAbsolute(0).DBID)">Control.Move(7200,1)</onstart>
+        <onstart>SetProperty(recentlyaddedalbums_first,$INFO[Container(7200).ListItemAbsolute(0).DBID],home)</onstart>
+    </timer>
+    <timer>
+        <name>recentlyplayedalbums_newfirst</name>
+        <description>Kodi keeps the old album selected when a new one enters at the top, leaving the new one hidden on the left: scroll the row back to it, unless the user is browsing the row</description>
+        <start>Window.IsActive(home) + !System.HasActiveModalDialog + [!Control.HasFocus(7100) | System.IdleTime(5)] + !String.IsEmpty(Container(7100).ListItemAbsolute(0).DBID) + !String.IsEqual(Container(7100).ListItemAbsolute(0).DBID,Window(home).Property(recentlyplayedalbums_first))</start>
+        <stop>!Window.IsActive(home) | String.IsEqual(Container(7100).ListItemAbsolute(0).DBID,Window(home).Property(recentlyplayedalbums_first))</stop>
+        <!-- CurrentItem is 1-based: the first move wraps to the last item, the second wraps back to the first -->
+        <onstart condition="!String.IsEqual(Container(7100).ListItemPosition(0).DBID,Container(7100).ListItemAbsolute(0).DBID)">Control.Move(7100,-$INFO[Container(7100).CurrentItem])</onstart>
+        <onstart condition="!String.IsEqual(Container(7100).ListItemPosition(0).DBID,Container(7100).ListItemAbsolute(0).DBID)">Control.Move(7100,1)</onstart>
+        <onstart>SetProperty(recentlyplayedalbums_first,$INFO[Container(7100).ListItemAbsolute(0).DBID],home)</onstart>
+    </timer>
 </timers>
