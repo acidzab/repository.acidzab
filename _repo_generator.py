@@ -7,6 +7,7 @@
 import hashlib
 import os
 import shutil
+import struct
 import sys
 import zipfile
 
@@ -23,6 +24,7 @@ IGNORE = [
     ".idea",
     "venv",
 ]
+PACKED_TEXTURES = (".png", ".jpg")
 _COLOR_ESCAPE = "\x1b[{}m"
 _COLORS = {
     "black": "30",
@@ -196,7 +198,73 @@ class Generator:
                             )
                         )
 
-    def _create_zip(self, folder, addon_id, version):
+    def _pack_textures(self, textures_path):
+        """
+        Returns the images of a folder packed as a Kodi xbt, like xbmc's TexturePacker does.
+        """
+        # pip install pillow python-lzo, needed only to publish skins
+        import lzo
+        from PIL import Image
+
+        textures = {}
+        for root, dirs, files in os.walk(textures_path):
+            for f in files:
+                if f.lower().endswith(PACKED_TEXTURES):
+                    fullpath = os.path.join(root, f)
+                    # Kodi looks textures up by lowercase path
+                    name = os.path.relpath(fullpath, textures_path).replace(os.sep, "/").lower()
+                    textures[name] = fullpath
+
+        # XBTF v2: magic, file count, one 304 byte entry per single frame texture, then the pixels
+        header = b"XBTF2" + struct.pack("<I", len(textures))
+        data_start = len(header) + 304 * len(textures)
+        data = bytearray()
+        offsets = {}
+        for name, fullpath in sorted(textures.items()):
+            encoded_name = name.encode("utf-8")
+            if len(encoded_name) > 255:
+                raise ValueError("texture path too long: {}".format(name))
+            with Image.open(fullpath) as image:
+                rgba = image.convert("RGBA")
+            opaque = rgba.getchannel("A").getextrema()[0] == 255
+            pixels = rgba.tobytes("raw", "BGRA")
+            packed = lzo.compress(pixels, 9, False)
+            if len(packed) >= len(pixels):
+                packed = pixels  # Kodi reads equal sizes as not compressed
+            if packed not in offsets:
+                offsets[packed] = data_start + len(data)
+                data += packed
+            header += struct.pack(
+                "<256sIIIIIQQIQ",
+                encoded_name,
+                0,  # loops
+                1,  # frames
+                rgba.width,
+                rgba.height,
+                0x10010 if opaque else 0x10,  # A8R8G8B8, with the opaque flag
+                len(packed),
+                len(pixels),
+                0,  # duration
+                offsets[packed],
+            )
+
+        return header + bytes(data)
+
+    def _pack_skin(self, folder):
+        """
+        Packs media as media/Textures.xbt and each themes/<name> as media/<name>.xbt.
+        Returns {path in the addon: content}: the xbts go only into the zip, not into the sources.
+        """
+        addon_folder = os.path.join(self.release_path, folder)
+        xbts = {"media/Textures.xbt": self._pack_textures(os.path.join(addon_folder, "media"))}
+        themes_path = os.path.join(addon_folder, "themes")
+        if os.path.isdir(themes_path):
+            for theme in sorted(os.listdir(themes_path)):
+                xbts["media/{}.xbt".format(theme)] = self._pack_textures(os.path.join(themes_path, theme))
+
+        return xbts
+
+    def _create_zip(self, folder, addon_id, version, xbts):
         """
         Creates a zip file in the zips directory for the given addon.
         """
@@ -227,10 +295,16 @@ class Generator:
 
                 archive_root = os.path.abspath(root)[root_len:]
 
+                in_media = (archive_root + os.sep).startswith(os.path.join(os.sep + folder, "media", ""))
                 for f in files:
+                    if xbts and in_media and f.lower().endswith(PACKED_TEXTURES):
+                        continue  # already in Textures.xbt
                     fullpath = os.path.join(root, f)
                     archive_name = os.path.join(archive_root, f)
                     zip.write(fullpath, archive_name, zipfile.ZIP_DEFLATED)
+
+            for path, content in xbts.items():
+                zip.writestr("{}/{}".format(folder, path), content)
 
             zip.close()
             size = convert_bytes(os.path.getsize(final_zip))
@@ -309,22 +383,22 @@ class Generator:
                 id = addon_root.get('id')
                 version = addon_root.get('version')
 
-                updated = False
                 addon_entry = addons_root.find(addon_xpath.format(id))
-                if addon_entry is not None and addon_entry.get('version') != version:
-                    index = addons_root.findall('addon').index(addon_entry)
-                    addons_root.remove(addon_entry)
-                    addons_root.insert(index, addon_root)
-                    updated = True
-                    changed = True
-                elif addon_entry is None:
-                    addons_root.append(addon_root)
-                    updated = True
+                if addon_entry is None or addon_entry.get('version') != version:
+                    # before touching addons.xml: if packing fails the addon stays at the published version
+                    is_skin = addon_root.find("extension[@point='xbmc.gui.skin']") is not None
+                    xbts = self._pack_skin(addon) if is_skin else {}
+
+                    if addon_entry is None:
+                        addons_root.append(addon_root)
+                    else:
+                        index = addons_root.findall('addon').index(addon_entry)
+                        addons_root.remove(addon_entry)
+                        addons_root.insert(index, addon_root)
                     changed = True
 
-                if updated:
                     # Create the zip files
-                    self._create_zip(addon, id, version)
+                    self._create_zip(addon, id, version, xbts)
                     self._copy_meta_files(addon, os.path.join(self.zips_path, id))
             except Exception as e:
                 print(
