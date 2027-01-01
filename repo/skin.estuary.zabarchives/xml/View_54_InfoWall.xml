@@ -434,7 +434,10 @@
 					<control type="group">
 						<top>150</top>
 						<left>40</left>
-						<include>InfoWallMusicLayout</include>
+						<include content="InfoWallMusicLayout">
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
+						</include>
 					</control>
 				</itemlayout>
 				<focusedlayout height="410" width="310" condition="Container.Content(artists) | Container.Content(albums)">
@@ -445,6 +448,8 @@
 						<top>150</top>
 						<left>40</left>
 						<include content="InfoWallMusicLayout">
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
 							<param name="focused" value="true" />
 						</include>
 					</control>

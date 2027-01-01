@@ -83,6 +83,8 @@
 					<control type="group">
 						<top>150</top>
 						<include content="InfoWallMusicLayout">
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
 							<param name="fallback_image" value="DefaultMusicSongs.png" />
 						</include>
 					</control>
@@ -94,6 +96,8 @@
 						<animation effect="zoom" start="100" end="110" time="200" tween="sine" easing="inout" center="160,350">Focus</animation>
 						<animation effect="zoom" start="110" end="100" time="200" tween="sine" easing="inout" center="160,350">UnFocus</animation>
 						<include content="InfoWallMusicLayout">
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
 							<param name="fallback_image" value="DefaultMusicSongs.png" />
 							<param name="focused" value="true" />
 						</include>
@@ -103,6 +107,8 @@
 					<control type="group">
 						<top>150</top>
 						<include content="InfoWallMusicLayout">
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
 							<param name="fallback_image" value="DefaultAddon.png" />
 						</include>
 					</control>
@@ -114,6 +120,8 @@
 						<animation effect="zoom" start="100" end="110" time="200" tween="sine" easing="inout" center="160,350">Focus</animation>
 						<animation effect="zoom" start="110" end="100" time="200" tween="sine" easing="inout" center="160,350">UnFocus</animation>
 						<include content="InfoWallMusicLayout">
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
 							<param name="fallback_image" value="DefaultAddon.png" />
 							<param name="focused" value="true" />
 						</include>
@@ -123,6 +131,8 @@
 					<control type="group">
 						<top>150</top>
 						<include content="InfoWallMusicLayout">
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
 							<param name="fallback_image" value="DefaultFavourites.png" />
 						</include>
 					</control>
@@ -134,6 +144,8 @@
 						<animation effect="zoom" start="100" end="110" time="200" tween="sine" easing="inout" center="160,350">Focus</animation>
 						<animation effect="zoom" start="110" end="100" time="200" tween="sine" easing="inout" center="160,350">UnFocus</animation>
 						<include content="InfoWallMusicLayout">
+							<param name="thumb_diffuse" value="overlays/cover-crop.png" />
+							<param name="thumb_bordersize" value="16" />
 							<param name="fallback_image" value="DefaultFavourites.png" />
 							<param name="focused" value="true" />
 						</include>
