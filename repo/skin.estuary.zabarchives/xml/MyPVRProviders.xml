@@ -41,9 +41,12 @@
 					<param name="flipx" value="true" />
 				</include>
 				<control type="scrollbar" id="73">
-					<left>-60</left>
+					<left>-50</left>
 					<top>list_top_offset</top>
 					<width>32</width>
+					<texturesliderbackground flipx="true" colordiffuse="29FFFFFF">buttons/scrollbar-edge-thin.png</texturesliderbackground>
+					<texturesliderbar flipx="true" colordiffuse="FEAAAAAA">buttons/scrollbar-edge-thin.png</texturesliderbar>
+					<texturesliderbarfocus flipx="true" colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 					<bottom>list_bottom_offset</bottom>
 					<onleft>50</onleft>
 					<onright>50</onright>

@@ -31,9 +31,12 @@
 					</include>
 				</control>
 				<control type="scrollbar" id="60">
-					<left>960</left>
+					<left>950</left>
 					<top>list_top_offset</top>
 					<width>32</width>
+					<texturesliderbackground />
+					<texturesliderbar colordiffuse="FEAAAAAA">buttons/scrollbar-edge-thin.png</texturesliderbar>
+					<texturesliderbarfocus colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 					<bottom>list_bottom</bottom>
 					<onleft>11</onleft>
 					<onright>NextChannelGroup</onright>

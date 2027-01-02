@@ -30,6 +30,9 @@
 				<top>list_top_offset</top>
 				<left>0</left>
 				<width>32</width>
+				<texturesliderbackground />
+				<texturesliderbar flipx="true" colordiffuse="FEAAAAAA">buttons/scrollbar-edge-thin.png</texturesliderbar>
+				<texturesliderbarfocus flipx="true" colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 				<bottom>list_bottom_offset</bottom>
 				<onleft>20</onleft>
 				<onright>20</onright>
@@ -53,9 +56,12 @@
 				<param name="width" value="817" />
 			</include>
 			<control type="scrollbar" id="61">
-				<left>786</left>
+				<left>785</left>
 				<top>list_top_offset</top>
 				<width>32</width>
+				<texturesliderbackground />
+				<texturesliderbar colordiffuse="FEAAAAAA">buttons/scrollbar-edge-thin.png</texturesliderbar>
+				<texturesliderbarfocus colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 				<bottom>list_bottom_offset</bottom>
 				<onleft>21</onleft>
 				<onright>21</onright>

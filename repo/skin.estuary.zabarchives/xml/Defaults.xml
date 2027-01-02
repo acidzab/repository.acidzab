@@ -136,9 +136,9 @@
 		<colordiffuse>FEFFFFFF</colordiffuse>
 	</default>
 	<default type="scrollbar">
-		<texturesliderbackground border="15" colordiffuse="29FFFFFF">buttons/scrollbar.png</texturesliderbackground>
-		<texturesliderbar border="15" colordiffuse="FEAAAAAA">buttons/scrollbar.png</texturesliderbar>
-		<texturesliderbarfocus border="15" colordiffuse="button_focus">buttons/scrollbar-fo.png</texturesliderbarfocus>
+		<texturesliderbackground colordiffuse="29FFFFFF">buttons/scrollbar.png</texturesliderbackground>
+		<texturesliderbar colordiffuse="FEAAAAAA">buttons/scrollbar.png</texturesliderbar>
+		<texturesliderbarfocus colordiffuse="button_focus">buttons/scrollbar.png</texturesliderbarfocus>
 		<!-- transparent: Kodi never makes the bar shorter than the nib texture, so it stays grabbable on long lists -->
 		<textureslidernib>buttons/scrollbar-nib.png</textureslidernib>
 		<textureslidernibfocus>buttons/scrollbar-nib.png</textureslidernibfocus>

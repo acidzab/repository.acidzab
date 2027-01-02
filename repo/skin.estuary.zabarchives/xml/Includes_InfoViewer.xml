@@ -1411,6 +1411,9 @@
 				<right>0</right>
 				<top>90</top>
 				<width>32</width>
+				<texturesliderbackground colordiffuse="29FFFFFF">buttons/scrollbar-edge.png</texturesliderbackground>
+				<texturesliderbar colordiffuse="FEAAAAAA">buttons/scrollbar-edge.png</texturesliderbar>
+				<texturesliderbarfocus colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 				<height>650</height>
 				<onleft>2000</onleft>
 				<onright>2000</onright>

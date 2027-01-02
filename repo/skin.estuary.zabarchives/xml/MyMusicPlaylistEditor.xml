@@ -72,6 +72,9 @@
 				<left>0</left>
 				<top>80</top>
 				<width>32</width>
+				<texturesliderbackground />
+				<texturesliderbar flipx="true" colordiffuse="FEAAAAAA">buttons/scrollbar-edge-thin.png</texturesliderbar>
+				<texturesliderbarfocus flipx="true" colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 				<bottom>80</bottom>
 				<onleft>50</onleft>
 				<onright>100</onright>
@@ -81,6 +84,9 @@
 				<left>813</left>
 				<top>80</top>
 				<width>32</width>
+				<texturesliderbackground />
+				<texturesliderbar colordiffuse="FEAAAAAA">buttons/scrollbar-edge-thin.png</texturesliderbar>
+				<texturesliderbarfocus colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 				<bottom>80</bottom>
 				<onleft>100</onleft>
 				<onright>9000</onright>

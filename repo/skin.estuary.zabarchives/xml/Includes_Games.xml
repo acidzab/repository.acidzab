@@ -1315,6 +1315,7 @@
 						<left>1149</left>
 						<top>140</top>
 						<width>32</width>
+						<texturesliderbackground colordiffuse="14FFFFFF">buttons/scrollbar.png</texturesliderbackground>
 						<height>720</height>
 						<onleft>3</onleft>
 						<onright>108334</onright>
@@ -1539,6 +1540,7 @@
 				<showonepage>false</showonepage>
 				<onleft>3</onleft>
 				<onright>3</onright>
+				<texturesliderbackground colordiffuse="14FFFFFF">buttons/scrollbar.png</texturesliderbackground>
 			</control>
 			<control type="label">
 				<visible>!RetroPlayer.AchievementsHardcore</visible>
@@ -1693,6 +1695,7 @@
 				<showonepage>false</showonepage>
 				<onleft>3</onleft>
 				<onright>3</onright>
+				<texturesliderbackground colordiffuse="14FFFFFF">buttons/scrollbar.png</texturesliderbackground>
 			</control>
 			<control type="group">
 				<left>30</left>

@@ -782,6 +782,9 @@
 				<right>0</right>
 				<top>$PARAM[scrollbar_top]</top>
 				<width>32</width>
+				<texturesliderbackground colordiffuse="22FFFFFF">buttons/scrollbar-edge.png</texturesliderbackground>
+				<texturesliderbar colordiffuse="FEAAAAAA">buttons/scrollbar-edge.png</texturesliderbar>
+				<texturesliderbarfocus colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 				<bottom>340</bottom>
 				<onleft>10</onleft>
 				<onright>10</onright>

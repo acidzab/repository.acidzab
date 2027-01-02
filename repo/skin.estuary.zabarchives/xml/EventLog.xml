@@ -180,10 +180,14 @@
 				<right>0</right>
 				<top>list_top_offset</top>
 				<width>32</width>
+				<texturesliderbackground colordiffuse="29FFFFFF">buttons/scrollbar-edge.png</texturesliderbackground>
+				<texturesliderbar colordiffuse="FEAAAAAA">buttons/scrollbar-edge.png</texturesliderbar>
+				<texturesliderbarfocus colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 				<bottom>list_bottom</bottom>
 				<onleft>50</onleft>
 				<onright>9000</onright>
 				<orientation>vertical</orientation>
+				<animation effect="slide" end="6,0" time="300" tween="sine" easing="inout" condition="!Control.HasFocus(60)">conditional</animation>
 				<visible>Control.IsVisible(50)</visible>
 			</control>
 		</control>

@@ -97,8 +97,12 @@
 				<right>0</right>
 				<top>0</top>
 				<width>32</width>
+				<texturesliderbackground />
+				<texturesliderbar colordiffuse="FEAAAAAA">buttons/scrollbar-edge.png</texturesliderbar>
+				<texturesliderbarfocus colordiffuse="button_focus">buttons/scrollbar-edge.png</texturesliderbarfocus>
 				<bottom>340</bottom>
 				<orientation>vertical</orientation>
+				<animation effect="slide" end="6,0" time="300" tween="sine" easing="inout" condition="!Control.HasFocus(60)">conditional</animation>
 				<onleft>9000</onleft>
 				<onright>9000</onright>
 				<visible>Control.IsVisible(30)</visible>
