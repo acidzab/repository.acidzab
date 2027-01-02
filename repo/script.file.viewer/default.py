@@ -3,7 +3,7 @@ import os
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from urllib.parse import unquote, urlencode
+from urllib.parse import unquote
 
 import xbmc
 import xbmcaddon
@@ -443,8 +443,8 @@ def cache_thumbs(paths_to_cache, progress_bar, texture_by_dir):
 def get_playlist_view_path(playlist):
     playlist_path = f'special://profile/playlists/music/{playlist}'
     if playlist.lower().endswith(('.m3u', '.m3u8')):
-        # le apre Playlist Manager: deve coincidere con il suo playlist_url
-        return f"{playlist_manager_url}?{urlencode({'file': playlist_path})}"
+        # le apre Playlist Manager: Kodi salva la vista sotto l'url ricodificato a modo suo
+        return f'{playlist_manager_url}?file={db_scan.kodi_url_encode(playlist_path)}'
     return f'{playlist_path}/'
 
 

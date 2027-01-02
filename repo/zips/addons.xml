@@ -104,7 +104,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.file.viewer" name="File Viewer" version="1.5.16" provider-name="AcidZab">
+</addon><addon id="script.file.viewer" name="File Viewer" version="1.5.17" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.zab.commons" version="1.0.12" />
