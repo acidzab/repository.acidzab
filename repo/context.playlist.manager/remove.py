@@ -5,7 +5,7 @@ import xbmc
 import xbmcaddon
 import xbmcgui
 
-from default import log, remove_from_playlist
+from default import log, playlist_url, playlists_url, remove_from_playlist
 
 
 def main():
@@ -29,8 +29,13 @@ def main():
     log(f'Media path {media_location}')
     # Chiedi conferma all'utente
     if xbmcgui.Dialog().yesno("Rimuovi dalla playlist", "Vuoi rimuovere il brano dalla playlist ?"):
-        remove_from_playlist(media, db_params)
-        xbmc.executebuiltin('Container.Refresh')
+        playlist_path, remaining_songs = remove_from_playlist(media, db_params)
+        if remaining_songs > 1:
+            xbmc.executebuiltin('Container.Refresh')
+        else:
+            # Kodi non riapre una playlist con meno di due brani: si passa all'elenco dell'addon
+            target = playlist_url(playlist_path) if remaining_songs else playlists_url
+            xbmc.executebuiltin(f'Container.Update("{target}",replace)')
         icon_path = xbmcaddon.Addon().getAddonInfo('path') + '/' + 'icon.png'
         xbmcgui.Dialog().notification(addon_name, f'Rimossa: {media_title}', icon_path, 5000)
 

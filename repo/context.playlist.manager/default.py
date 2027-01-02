@@ -1,5 +1,5 @@
 import os
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import xbmc
 import xbmcaddon
@@ -7,6 +7,9 @@ import xbmcgui
 import xbmcvfs
 
 import db_scan
+
+# deve contenere 'playlists': le voci di menu lo cercano in Container.FolderPath
+playlists_url = 'plugin://context.playlist.manager/playlists/'
 
 
 def log(msg):
@@ -19,6 +22,21 @@ def encode_playlist_name(playlist_name):
 
 def media_paths(media):
     return [line.strip() for line in media.splitlines() if line.strip() and not line.startswith('#')]
+
+
+def playlist_url(playlist_path):
+    return f"{playlists_url}?{urlencode({'file': playlist_path})}"
+
+
+def is_m3u(playlist_path):
+    return playlist_path.lower().endswith(('.m3u', '.m3u8'))
+
+
+def get_open_playlist():
+    folder_path = xbmc.getInfoLabel('Container.FolderPath')
+    if folder_path.startswith(playlists_url):
+        return parse_qs(urlsplit(folder_path).query)['file'][0]
+    return folder_path
 
 
 def notify_central_error(error):
@@ -70,30 +88,37 @@ def remove_from_central_playlist(playlist_path, removed_paths, db_params, is_pla
 
 
 def remove_from_playlist(media_to_remove, db_params):
-    upload_to_central = db_scan.is_central_playlist_enabled(db_params)
-    lines_to_remove = media_to_remove.split('\n')
-    # porkaround tremendo: cancello anche con un solo brano dentro
-    lines_with_one_track = 3
-    is_playlist_deletable = False
-    folder_path = xbmcvfs.translatePath(xbmc.getInfoLabel('Container.FolderPath'))
-    with xbmcvfs.File(folder_path, 'r') as fr:
-        lines = fr.read().split('\n')
+    """Restituisce il percorso della playlist e il numero di brani rimasti."""
+    removed_paths = media_paths(media_to_remove)
+    playlist_path = get_open_playlist()
+    folder_path = xbmcvfs.translatePath(playlist_path)
+    content = read_playlist(folder_path)
+    current_paths = media_paths(content)
+    if not any(path in removed_paths for path in current_paths):
+        # brano non trovato o lettura a vuoto: riscrivere il file o svuotare la centrale perderebbe la playlist
+        return playlist_path, len(current_paths)
+    remaining_lines = []
+    for line in content.splitlines():
+        if line.strip() in removed_paths:
+            # con il brano va via anche la sua riga di informazioni
+            if remaining_lines and remaining_lines[-1].startswith('#EXTINF'):
+                remaining_lines.pop()
+        elif line.strip():
+            remaining_lines.append(line)
+    content = '\n'.join(remaining_lines) + '\n'
     with xbmcvfs.File(folder_path, 'w') as fw:
-        written_lines = 0
-        for line in lines:
-            if line.strip('\n') not in lines_to_remove:
-                fw.write(line + '\n')
-                written_lines += 1
-        if written_lines == lines_with_one_track:
-            is_playlist_deletable = True
+        fw.write(content)
+    remaining_songs = len(media_paths(content))
 
-    if upload_to_central:
+    if db_scan.is_central_playlist_enabled(db_params):
+        is_playlist_deletable = remaining_songs == 0
         if is_playlist_deletable:
             xbmcvfs.delete(folder_path)
         try:
-            remove_from_central_playlist(folder_path, media_paths(media_to_remove), db_params, is_playlist_deletable)
+            remove_from_central_playlist(folder_path, removed_paths, db_params, is_playlist_deletable)
         except Exception as e:
             notify_central_error(e)
+    return playlist_path, remaining_songs
 
 
 def write_playlist(folder, playlist, media, mode, db_params):

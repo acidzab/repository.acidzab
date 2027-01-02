@@ -22,7 +22,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="context.playlist.manager" name="Playlist Manager" version="1.0.11" provider-name="AcidZab">
+</addon><addon id="context.playlist.manager" name="Playlist Manager" version="1.0.12" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.zab.commons" version="1.0.12" />
@@ -38,6 +38,10 @@
                 <visible>Container.Content(songs) + String.Contains(Container.FolderPath,playlists)</visible>
             </item>
         </menu>
+    </extension>
+    <extension point="xbmc.service" library="autoexec.py" />
+    <extension point="xbmc.python.pluginsource" library="playlists.py">
+        <provides>executable</provides>
     </extension>
     <extension point="xbmc.addon.metadata">
         <summary>Gestore playlist</summary>
@@ -100,7 +104,7 @@
             <icon>icon.png</icon>
         </assets>
     </extension>
-</addon><addon id="script.file.viewer" name="File Viewer" version="1.5.14" provider-name="AcidZab">
+</addon><addon id="script.file.viewer" name="File Viewer" version="1.5.15" provider-name="AcidZab">
     <requires>
         <import addon="xbmc.python" version="3.1.0" />
         <import addon="script.module.zab.commons" version="1.0.12" />
@@ -460,7 +464,7 @@
 		<description lang="zh_CN">Confluence 集合了许多流行皮肤的创意，力求把这些优点融合到一个皮肤中，使得首次[CR]使用 Kodi 的用户能更容易上手。</description>
 		<description lang="zh_TW">Confluence 是從 Kodi 9.11 開始預設的面板。它結合了許多受歡迎面板的概念，且試圖包含並整合它們的優點，使第一次使用 Kodi 的使用者可以簡單地上手。</description>
 	</extension>
-</addon><addon id="skin.estuary.zabarchives" version="4.1.22" name="Estuary Zab Archives Edition" provider-name="phil65, Ichabod Fletchman">
+</addon><addon id="skin.estuary.zabarchives" version="4.1.23" name="Estuary Zab Archives Edition" provider-name="phil65, Ichabod Fletchman">
 	<requires>
 		<import addon="xbmc.gui" version="5.18.0" />
 	</requires>

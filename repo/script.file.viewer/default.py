@@ -35,6 +35,7 @@ music_library_paths = [
     'musicdb://years/',
     'musicdb://sources/',
     'special://musicplaylists/',
+    'plugin://context.playlist.manager/playlists/',
     'sources://music/',
 ]
 extended_thumbs_paths = [
