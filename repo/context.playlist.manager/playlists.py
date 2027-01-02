@@ -15,8 +15,15 @@ from default import is_m3u, log, playlist_url, playlists_url, read_playlist
 NATIVE_PLAYLISTS = 'special://musicplaylists/'
 # come CPlayListFactory di Kodi, più le smart playlist
 PLAYLIST_EXTENSIONS = ('.m3u', '.m3u8', '.b4s', '.pls', '.strm', '.wpl', '.asx', '.ram', '.url', '.pxml', '.xspf', '.xsp')
-SONG_PROPERTIES = ['title', 'artist', 'album', 'albumartist', 'track', 'disc', 'duration', 'year', 'genre',
-                   'rating', 'userrating', 'playcount', 'file', 'thumbnail', 'fanart']
+SQLITE_PARAMS_LIMIT = 999
+# copertina del brano, poi quella del suo disco, poi quella dell'album
+SONGS_QUERY = '''
+    SELECT songview.*, COALESCE(
+        (SELECT url FROM art WHERE media_id = idSong AND media_type = 'song' AND type = 'thumb'),
+        (SELECT url FROM art WHERE media_id = idAlbum AND media_type = 'album' AND type = 'thumb' || (iTrack >> 16)),
+        (SELECT url FROM art WHERE media_id = idAlbum AND media_type = 'album' AND type = 'thumb')) AS thumb
+    FROM songview
+    WHERE strPath IN (%s)'''
 
 
 def rpc(method, params):
@@ -42,14 +49,18 @@ def list_playlists(handle):
         path = playlist['file']
         if not path.rstrip('/').lower().endswith(PLAYLIST_EXTENSIONS):
             continue
-        # Kodi segnala come cartelle solo le playlist che sa aprire: le altre m3u le apre questo plugin
+        # le m3u le apre questo plugin: Kodi non apre quelle con un solo brano e per le altre cerca le copertine sui file
         is_folder = playlist.get('filetype') == 'directory'
         menu = [(xbmc.getLocalizedString(117), f"RunPlugin({playlists_url}?{urlencode({'delete': path})})")]
         target = path
-        if not is_folder and is_m3u(path):
+        if is_m3u(path):
             is_folder = True
             target = playlist_url(path)
-            menu.insert(0, (xbmc.getLocalizedString(586), f'ActivateWindow(musicplaylisteditor,"{path}")'))
+            # voci che Kodi non offre sulle cartelle dei plugin
+            menu = [(xbmc.getLocalizedString(208), f'PlayMedia("{path}")'),
+                    (xbmc.getLocalizedString(10008), f'QueueMedia("{path}")'),
+                    (xbmc.getLocalizedString(586), f'ActivateWindow(musicplaylisteditor,"{path}")'),
+                    *menu]
         item = xbmcgui.ListItem(playlist['label'])
         item.setArt({'icon': 'DefaultPlaylist.png'})
         item.setProperty('InfoListPath', target)  # letta da InfoListPathVar della skin
@@ -80,40 +91,42 @@ def parse_playlist(content):
     return songs
 
 
-def get_library_song(path):
-    folder, _, file_name = path.rpartition('/')
-    songs = rpc('AudioLibrary.GetSongs', {'properties': SONG_PROPERTIES, 'filter': {'and': [
-        {'field': 'path', 'operator': 'is', 'value': f'{folder}/'},
-        {'field': 'filename', 'operator': 'is', 'value': file_name}]}}).get('songs', [])
-    return next((song for song in songs if song['file'] == path), None)
+def get_library_songs(paths):
+    """Brani della libreria per percorso, letti dal db locale senza toccare i file."""
+    folders = list({path.rpartition('/')[0] + '/' for path in paths})
+    songs = {}
+    with db_scan.open_local_db(db_scan.music_db) as sqlite_db:
+        for i in range(0, len(folders), SQLITE_PARAMS_LIMIT):
+            chunk = folders[i:i + SQLITE_PARAMS_LIMIT]
+            for song in db_scan.execute_on_db(sqlite_db, SONGS_QUERY % ','.join('?' * len(chunk)), chunk):
+                songs[song['strPath'] + song['strFileName']] = song
+    return songs
 
 
-def song_item(title, path):
+def song_item(position, title, path, song):
     item = xbmcgui.ListItem(title)
     item.setProperty('IsPlayable', 'true')
-    item.setArt({'icon': 'DefaultAudio.png'})
+    # setInfo segna i tag come già caricati e la copertina è sempre valorizzata: così Kodi non va a cercarli sui file
+    item.setInfo('music', {'count': position})
+    item.setArt({'icon': 'DefaultAudio.png', 'thumb': (song and song['thumb']) or 'DefaultAudio.png'})
     tag = item.getMusicInfoTag()
     tag.setURL(path)
-    song = get_library_song(path)
     if not song:
         tag.setTitle(title)
         return item
-    artist = ' / '.join(song['artist'])
-    item.setLabel(f"{song['track']:02}. {artist} - {song['title']}")
-    item.setArt({'thumb': song['thumbnail'], 'fanart': song['fanart']})
-    tag.setDbId(song['songid'], 'song')
-    tag.setTitle(song['title'])
-    tag.setArtist(artist)
-    tag.setAlbum(song['album'])
-    tag.setAlbumArtist(' / '.join(song['albumartist']))
-    tag.setTrack(song['track'])
-    tag.setDisc(song['disc'])
-    tag.setDuration(song['duration'])
-    tag.setYear(song['year'])
-    tag.setGenres(song['genre'])
-    tag.setRating(song['rating'])
-    tag.setUserRating(song['userrating'])
-    tag.setPlayCount(song['playcount'])
+    tag.setDbId(song['idSong'], 'song')
+    tag.setTitle(song['strTitle'])
+    tag.setArtist(song['strArtists'] or '')
+    tag.setAlbum(song['strAlbum'] or '')
+    tag.setAlbumArtist(song['strAlbumArtists'] or '')
+    tag.setDisc(song['iTrack'] >> 16)
+    tag.setTrack(song['iTrack'] & 0xffff)
+    tag.setDuration(song['iDuration'] or 0)
+    tag.setYear(int((song['strReleaseDate'] or '0')[:4]))
+    tag.setGenres((song['strGenres'] or '').split(' / '))
+    tag.setRating(song['rating'] or 0.0)
+    tag.setUserRating(song['userrating'] or 0)
+    tag.setPlayCount(song['iTimesPlayed'] or 0)
     return item
 
 
@@ -122,10 +135,19 @@ def list_songs(handle, playlist_path):
     use_webdav = db_params.get('sourcetype') == 'webdav'
     xbmcplugin.setContent(handle, 'songs')
     xbmcplugin.setPluginCategory(handle, os.path.splitext(os.path.basename(playlist_path))[0])
-    for title, path in parse_playlist(read_playlist(xbmcvfs.translatePath(playlist_path))):
-        if use_webdav:
-            path = db_scan.convert_from_smb_to_davs(path, db_params)
-        xbmcplugin.addDirectoryItem(handle, path, song_item(title, path), False)
+    songs = parse_playlist(read_playlist(xbmcvfs.translatePath(playlist_path)))
+    if use_webdav:
+        songs = [(title, db_scan.convert_from_smb_to_davs(path, db_params)) for title, path in songs]
+    library_songs = get_library_songs([path for _, path in songs])
+    for position, (title, path) in enumerate(songs):
+        item = song_item(position, title, path, library_songs.get(path))
+        xbmcplugin.addDirectoryItem(handle, path, item, False, len(songs))
+    # gli stessi ordinamenti della vista nativa delle playlist, il primo è quello di default
+    xbmcplugin.addSortMethod(handle, xbmcplugin.SORT_METHOD_PLAYLIST_ORDER)
+    for sort_method in (xbmcplugin.SORT_METHOD_TRACKNUM, xbmcplugin.SORT_METHOD_TITLE, xbmcplugin.SORT_METHOD_ALBUM,
+                        xbmcplugin.SORT_METHOD_ARTIST, xbmcplugin.SORT_METHOD_DURATION,
+                        xbmcplugin.SORT_METHOD_SONG_RATING):
+        xbmcplugin.addSortMethod(handle, sort_method, '[%N. ]%A - %T')
     xbmcplugin.endOfDirectory(handle, cacheToDisc=False)
 
 

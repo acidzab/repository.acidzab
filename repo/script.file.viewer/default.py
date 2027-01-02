@@ -3,7 +3,7 @@ import os
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from urllib.parse import unquote
+from urllib.parse import unquote, urlencode
 
 import xbmc
 import xbmcaddon
@@ -20,6 +20,7 @@ sqlite_params_limit = 999
 # Semaforo per non sovraccaricare Kodi con troppe richieste simultanee
 _texture_semaphore = threading.Semaphore(4)
 confluence_skin_dir = 'skin.confluence.zabarchives'
+playlist_manager_url = 'plugin://context.playlist.manager/playlists/'
 # percorsi così come li salva Kodi sul db delle view mode: i nodi di tipo folder usano il path di destinazione
 music_library_paths = [
     '/',  # menu principale della libreria musicale
@@ -35,7 +36,7 @@ music_library_paths = [
     'musicdb://years/',
     'musicdb://sources/',
     'special://musicplaylists/',
-    'plugin://context.playlist.manager/playlists/',
+    playlist_manager_url,
     'sources://music/',
 ]
 extended_thumbs_paths = [
@@ -439,20 +440,28 @@ def cache_thumbs(paths_to_cache, progress_bar, texture_by_dir):
                 progress_bar.update(message=message, percent=percent)
 
 
+def get_playlist_view_path(playlist):
+    playlist_path = f'special://profile/playlists/music/{playlist}'
+    if playlist.lower().endswith(('.m3u', '.m3u8')):
+        # le apre Playlist Manager: deve coincidere con il suo playlist_url
+        return f"{playlist_manager_url}?{urlencode({'file': playlist_path})}"
+    return f'{playlist_path}/'
+
+
 def convert_playlists_to_info_media_view():
     progress = xbmcgui.DialogProgressBG()
     playlists = xbmcvfs.listdir(os.path.join('special://profile/playlists/music'))[1]
-    playlists_paths = [f'special://profile/playlists/music/{playlist}/' for playlist in playlists]
+    playlists_paths = [get_playlist_view_path(playlist) for playlist in playlists]
     exsisting_playlists = get_view_paths(playlists_paths, 'scan')
     progress.create(addon_name, message='Imposto la vista di default per le playlist')
     try:
         with db_scan.open_local_db(db_scan.view_modes_db) as sqlite_db:
-            for (step, playlist) in enumerate(playlists, 1):
-                playlist_path = f'special://profile/playlists/music/{playlist}/'
+            for (step, (playlist, playlist_path)) in enumerate(zip(playlists, playlists_paths), 1):
                 add_new_view_record(sqlite_db, playlist_path, 66042, 22, exsisting_playlists, confluence_skin_dir)
                 percentuale = (step / len(playlists)) * 100
                 progress.update(message=playlist, percent=int(percentuale))
-            remove_stale_view_records(sqlite_db, set(playlists_paths), 66042, ('special://profile/playlists/music/',))
+            remove_stale_view_records(sqlite_db, set(playlists_paths), 66042,
+                                      ('special://profile/playlists/music/', f'{playlist_manager_url}?'))
     finally:
         progress.close()
 
