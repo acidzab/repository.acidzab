@@ -69,9 +69,9 @@
 					<include>MediaInfoListLayout</include>
 				</control>
 				<control type="scrollbar" id="60">
-					<left>1020</left>
+					<left>1010</left>
 					<top>20</top>
-					<width>12</width>
+					<width>32</width>
 					<height>625</height>
 					<onleft>50</onleft>
 					<onright>101</onright>

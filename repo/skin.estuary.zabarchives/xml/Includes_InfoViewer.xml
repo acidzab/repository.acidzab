@@ -1410,7 +1410,7 @@
 			<control type="scrollbar" id="3000">
 				<right>0</right>
 				<top>90</top>
-				<width>12</width>
+				<width>32</width>
 				<height>650</height>
 				<onleft>2000</onleft>
 				<onright>2000</onright>

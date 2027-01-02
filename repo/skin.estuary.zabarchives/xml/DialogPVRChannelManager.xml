@@ -18,9 +18,9 @@
 				<left>10</left>
 				<top>70</top>
 				<control type="scrollbar" id="60">
-					<left>660</left>
+					<left>650</left>
 					<top>30</top>
-					<width>12</width>
+					<width>32</width>
 					<height>870</height>
 					<onleft>20</onleft>
 					<onright condition="Integer.IsGreater(Container(20).NumItems, 0)">9002</onright>

@@ -103,14 +103,12 @@
 					</focusedlayout>
 				</control>
 				<control type="scrollbar" id="60">
-					<left>768</left>
+					<left>758</left>
 					<top>list_top_offset</top>
-					<width>12</width>
+					<width>32</width>
 					<bottom>list_bottom</bottom>
 					<onleft>11</onleft>
 					<onright>11</onright>
-					<texturesliderbackground />
-					<animation effect="zoom" start="100,100" end="50,100" center="780,0" time="300" tween="sine" easing="inout" condition="!Control.HasFocus(60)">conditional</animation>
 				</control>
 			</control>
 			<control type="image">

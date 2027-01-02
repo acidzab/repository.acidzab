@@ -29,13 +29,11 @@
 			<control type="scrollbar" id="60">
 				<top>list_top_offset</top>
 				<left>0</left>
-				<width>12</width>
+				<width>32</width>
 				<bottom>list_bottom_offset</bottom>
 				<onleft>20</onleft>
 				<onright>20</onright>
 				<orientation>vertical</orientation>
-				<animation effect="zoom" end="50,100" time="300" tween="sine" center="0,0" easing="inout" condition="!Control.HasFocus(60)">conditional</animation>
-				<texturesliderbackground />
 			</control>
 		</control>
 		<control type="group">
@@ -55,15 +53,12 @@
 				<param name="width" value="817" />
 			</include>
 			<control type="scrollbar" id="61">
-				<left>800</left>
-				<animation effect="slide" end="5,0" time="0" condition="true">Conditional</animation>
+				<left>786</left>
 				<top>list_top_offset</top>
-				<width>12</width>
+				<width>32</width>
 				<bottom>list_bottom_offset</bottom>
 				<onleft>21</onleft>
 				<onright>21</onright>
-				<animation effect="zoom" end="50,100" time="300" tween="sine" center="812,0" easing="inout" condition="!Control.HasFocus(61)">conditional</animation>
-				<texturesliderbackground />
 				<orientation>vertical</orientation>
 			</control>
 		</control>

@@ -175,9 +175,9 @@
 				</focusedlayout>
 			</control>
 			<control type="scrollbar" id="61">
-				<left>910</left>
+				<left>900</left>
 				<top>100</top>
-				<width>12</width>
+				<width>32</width>
 				<bottom>20</bottom>
 				<onleft condition="Control.IsVisible(3)">3</onleft>
 				<onleft condition="Control.IsVisible(6)">6</onleft>
@@ -363,9 +363,9 @@
 				</focusedlayout>
 			</control>
 			<control type="scrollbar" id="61">
-				<left>950</left>
+				<left>940</left>
 				<top>100</top>
-				<width>12</width>
+				<width>32</width>
 				<bottom>20</bottom>
 				<onleft condition="Control.IsVisible(3)">3</onleft>
 				<onleft condition="Control.IsVisible(6)">6</onleft>
@@ -549,9 +549,9 @@
 				</focusedlayout>
 			</control>
 			<control type="scrollbar" id="61">
-				<left>950</left>
+				<left>940</left>
 				<top>100</top>
-				<width>12</width>
+				<width>32</width>
 				<bottom>20</bottom>
 				<onleft condition="Control.IsVisible(3)">3</onleft>
 				<onleft condition="Control.IsVisible(6)">6</onleft>
@@ -735,9 +735,9 @@
 				</focusedlayout>
 			</control>
 			<control type="scrollbar" id="61">
-				<left>900</left>
+				<left>890</left>
 				<top>100</top>
-				<width>12</width>
+				<width>32</width>
 				<bottom>20</bottom>
 				<onleft condition="Control.IsVisible(3)">3</onleft>
 				<onleft condition="Control.IsVisible(6)">6</onleft>
@@ -883,8 +883,8 @@
 					</control>
 					<control type="scrollbar" id="61">
 						<description>Scroll bar</description>
-						<right>-12</right>
-						<width>12</width>
+						<right>-22</right>
+						<width>32</width>
 						<orientation>vertical</orientation>
 					</control>
 				</control>

@@ -86,9 +86,9 @@
 				</include>
 			</control>
 			<control type="scrollbar" id="60">
-				<left>1189</left>
+				<left>1179</left>
 				<top>100</top>
-				<width>12</width>
+				<width>32</width>
 				<height>750</height>
 				<orientation>vertical</orientation>
 				<onleft>5</onleft>

@@ -78,9 +78,9 @@
 				</focusedlayout>
 			</control>
 			<control type="scrollbar" id="61">
-				<left>910</left>
+				<left>900</left>
 				<top>100</top>
-				<width>12</width>
+				<width>32</width>
 				<bottom>26</bottom>
 				<onleft condition="Control.IsVisible(6)">6</onleft>
 				<onright>9001</onright>

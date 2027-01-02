@@ -174,9 +174,9 @@
 				</focusedlayout>
 			</control>
 			<control type="scrollbar" id="60">
-				<left>965</left>
+				<left>955</left>
 				<top>100</top>
-				<width>12</width>
+				<width>32</width>
 				<height>698</height>
 				<onleft>450</onleft>
 				<onright>9000</onright>

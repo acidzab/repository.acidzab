@@ -49,9 +49,9 @@
 				</include>
 				<control type="group" id="9000">
 					<control type="scrollbar" id="60">
-						<left>1840</left>
+						<left>1830</left>
 						<top>20</top>
-						<width>12</width>
+						<width>32</width>
 						<height>780</height>
 						<orientation>vertical</orientation>
 					</control>

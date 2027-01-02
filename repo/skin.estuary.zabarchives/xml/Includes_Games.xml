@@ -98,8 +98,8 @@
 				</control>
 				<control type="scrollbar" id="62">
 					<top>40</top>
-					<right>0</right>
-					<width>12</width>
+					<right>-10</right>
+					<width>32</width>
 					<orientation>vertical</orientation>
 				</control>
 				<control type="button" id="10">
@@ -152,9 +152,9 @@
 					<pagecontrol>61</pagecontrol>
 				</control>
 				<control type="scrollbar" id="61">
-					<right>0</right>
+					<right>-10</right>
 					<top>40</top>
-					<width>12</width>
+					<width>32</width>
 					<orientation>vertical</orientation>
 				</control>
 				<control type="button" id="7">
@@ -351,8 +351,8 @@
 					</control>
 				</control>
 				<control type="scrollbar" id="62">
-					<left>1430</left>
-					<width>12</width>
+					<left>1420</left>
+					<width>32</width>
 					<orientation>vertical</orientation>
 				</control>
 				<control type="grouplist" id="9001">
@@ -563,8 +563,8 @@
 					<description>Controller list scroll bar</description>
 					<top>136</top>
 					<height>576</height>
-					<right>-12</right>
-					<width>12</width>
+					<right>-22</right>
+					<width>32</width>
 					<orientation>vertical</orientation>
 				</control>
 				<control type="grouplist" id="10">
@@ -928,8 +928,8 @@
 						</control>
 						<control type="scrollbar" id="108322">
 							<description>Disc list scroll bar</description>
-							<right>-12</right>
-							<width>12</width>
+							<right>-22</right>
+							<width>32</width>
 							<orientation>vertical</orientation>
 						</control>
 					</control>
@@ -1312,10 +1312,9 @@
 						</focusedlayout>
 					</control>
 					<control type="scrollbar" id="108335">
-						<left>1160</left>
+						<left>1149</left>
 						<top>140</top>
-						<width>10</width>
-						<texturesliderbackground colordiffuse="14FFFFFF">colors/white.png</texturesliderbackground>
+						<width>32</width>
 						<height>720</height>
 						<onleft>3</onleft>
 						<onright>108334</onright>
@@ -1532,15 +1531,14 @@
 				<onright>62</onright>
 			</control>
 			<control type="scrollbar" id="62">
-				<left>1160</left>
+				<left>1149</left>
 				<top>140</top>
-				<width>10</width>
+				<width>32</width>
 				<height>480</height>
 				<orientation>vertical</orientation>
 				<showonepage>false</showonepage>
 				<onleft>3</onleft>
 				<onright>3</onright>
-				<texturesliderbackground colordiffuse="14FFFFFF">colors/white.png</texturesliderbackground>
 			</control>
 			<control type="label">
 				<visible>!RetroPlayer.AchievementsHardcore</visible>
@@ -1687,15 +1685,14 @@
 				<onright>62</onright>
 			</control>
 			<control type="scrollbar" id="62">
-				<left>1160</left>
+				<left>1149</left>
 				<top>230</top>
-				<width>10</width>
+				<width>32</width>
 				<height>520</height>
 				<orientation>vertical</orientation>
 				<showonepage>false</showonepage>
 				<onleft>3</onleft>
 				<onright>3</onright>
-				<texturesliderbackground colordiffuse="14FFFFFF">colors/white.png</texturesliderbackground>
 			</control>
 			<control type="group">
 				<left>30</left>
@@ -2066,9 +2063,9 @@
 				</control>
 			</control>
 			<control type="scrollbar" id="1083906">
-				<left>1189</left>
+				<left>1179</left>
 				<top>154</top>
-				<width>12</width>
+				<width>32</width>
 				<height>700</height>
 				<orientation>vertical</orientation>
 				<onleft>1083901</onleft>
